@@ -182,6 +182,7 @@ METAX_PREFLIGHT_ENABLE_GPU=1 \
 
 常用入口：
 
+- 面向评委的项目亮点与事实说明：[docs/项目亮点与技术说明.md](docs/项目亮点与技术说明.md)
 - 架构边界：[docs/architecture.md](docs/architecture.md)
 - CPU 前期搭建：[docs/cpu-workflow.md](docs/cpu-workflow.md)
 - C500 实测：[docs/gpu-validation.md](docs/gpu-validation.md)
