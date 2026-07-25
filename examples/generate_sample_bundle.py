@@ -47,7 +47,7 @@ def _map_strings(value: Any, replacements: Mapping[str, str]) -> Any:
     ):
         if original:
             result = result.replace(original, replacement)
-    return result
+    return _ABSOLUTE_MACHINE_PATH.sub("<machine-path>", result)
 
 
 def _strings(value: Any):
