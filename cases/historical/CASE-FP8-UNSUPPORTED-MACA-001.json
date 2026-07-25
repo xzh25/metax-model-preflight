@@ -1,0 +1,82 @@
+{
+  "$schema": "../../schemas/regression-case.schema.json",
+  "schema_version": "1.0.0",
+  "case_id": "CASE-FP8-UNSUPPORTED-MACA-001",
+  "title": "FP8 checkpoint rejected by the MetaX platform",
+  "description": "The official Qwen3.6 35B-A3B FP8 checkpoint was rejected before it could be used for the requested C500 validation.",
+  "kind": "historical_failure",
+  "authority": "observed",
+  "provenance": {
+    "source_type": "deployment_log",
+    "reference": "plans_and_execution/execution062220.md#official-qwen36-35b-a3b-fp8",
+    "captured_at": "2026-06-22T00:00:00Z",
+    "owner": null,
+    "confidentiality": "internal",
+    "sanitization_notes": [
+      "Removed repository cache locations and download details.",
+      "Retained the platform rejection message and non-sensitive stack versions."
+    ]
+  },
+  "model": {
+    "source_kind": "huggingface",
+    "locator": "sanitized/qwen3.6-35b-a3b-fp8",
+    "revision": null,
+    "structure_fingerprint": null,
+    "fixture": null,
+    "metadata_overrides": {
+      "architecture": "qwen3_5_moe",
+      "quantization_method": "fp8"
+    }
+  },
+  "environment": {
+    "fixture": null,
+    "gpu_models": ["MetaX C500"],
+    "minimum_device_count": 1,
+    "minimum_memory_gib": 64,
+    "software_versions": {
+      "maca": "3.5.3.20",
+      "vllm": "0.23.0"
+    },
+    "fingerprint": null
+  },
+  "capability": {
+    "capability_id": null,
+    "manifest": null,
+    "digest": null,
+    "minimum_authority": "observed"
+  },
+  "execution": {
+    "mode": "full",
+    "requires_gpu": true,
+    "required_device_count": 1,
+    "network_required": false,
+    "timeout_seconds": 1800,
+    "arguments": ["vllm-metax", "doctor", "<MODEL>", "--probe-hardware", "--run-runtime"],
+    "environment_variables": {}
+  },
+  "expected": {
+    "final_status": "FAIL",
+    "stage_statuses": {
+      "static_model": "PASS",
+      "environment": "PASS",
+      "capability_match": "FAIL",
+      "runtime": "FAIL"
+    },
+    "required_findings": [
+      {"rule_id": "MXPF-016-RUNTIME", "status": "FAIL"}
+    ],
+    "forbidden_rule_ids": [],
+    "runtime_error_category": "configuration_error",
+    "rationale": "The captured MetaX platform explicitly rejected this quantization method."
+  },
+  "metrics": ["failure_recall", "runtime_classification"],
+  "artifacts": [],
+  "tags": ["c500", "configuration", "fp8", "quantization"],
+  "extensions": {
+    "classifier": {
+      "input": "ValueError: fp8 quantization is currently not supported in maca",
+      "expected_category": "CONFIGURATION",
+      "expected_status": "FAIL"
+    }
+  }
+}

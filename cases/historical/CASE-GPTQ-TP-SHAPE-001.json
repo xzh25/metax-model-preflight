@@ -1,0 +1,88 @@
+{
+  "$schema": "../../schemas/regression-case.schema.json",
+  "schema_version": "1.0.0",
+  "case_id": "CASE-GPTQ-TP-SHAPE-001",
+  "title": "GPTQ weight shape is incompatible with two-way tensor parallelism",
+  "description": "A two-device C500 runtime attempt rejected the requested GPTQ partition because the input size did not align with the quantized weight shape.",
+  "kind": "historical_failure",
+  "authority": "observed",
+  "provenance": {
+    "source_type": "deployment_log",
+    "reference": null,
+    "captured_at": "2026-07-25T00:00:00Z",
+    "owner": null,
+    "confidentiality": "restricted",
+    "sanitization_notes": [
+      "Removed the host, user, process identifiers, model location, and surrounding runtime log.",
+      "Retained only the exact exception signature and the two-device execution fact."
+    ]
+  },
+  "model": {
+    "source_kind": "local",
+    "locator": "sanitized/gptq-checkpoint",
+    "revision": null,
+    "structure_fingerprint": null,
+    "fixture": null,
+    "metadata_overrides": {
+      "quantization_method": "gptq"
+    }
+  },
+  "environment": {
+    "fixture": null,
+    "gpu_models": ["MetaX C500"],
+    "minimum_device_count": 2,
+    "minimum_memory_gib": 64,
+    "software_versions": {},
+    "fingerprint": null
+  },
+  "capability": {
+    "capability_id": null,
+    "manifest": null,
+    "digest": null,
+    "minimum_authority": "observed"
+  },
+  "execution": {
+    "mode": "full",
+    "requires_gpu": true,
+    "required_device_count": 2,
+    "network_required": false,
+    "timeout_seconds": 1800,
+    "arguments": [
+      "vllm-metax",
+      "doctor",
+      "<MODEL>",
+      "--probe-hardware",
+      "--run-runtime",
+      "--tensor-parallel-size",
+      "2"
+    ],
+    "environment_variables": {
+      "METAX_PREFLIGHT_ENABLE_GPU": "1"
+    }
+  },
+  "expected": {
+    "final_status": "FAIL",
+    "stage_statuses": {
+      "static_model": "UNKNOWN",
+      "environment": "PASS",
+      "capability_match": "UNKNOWN",
+      "runtime": "FAIL"
+    },
+    "required_findings": [
+      {"rule_id": "MXPF-016-RUNTIME", "status": "FAIL"}
+    ],
+    "forbidden_rule_ids": [],
+    "runtime_error_category": "configuration_error",
+    "rationale": "The captured error deterministically identifies an incompatible tensor-parallel partition for the quantized weight shape."
+  },
+  "metrics": ["failure_recall", "runtime_classification"],
+  "artifacts": [],
+  "tags": ["c500", "configuration", "gptq", "tensor-parallel", "weight-shape"],
+  "extensions": {
+    "classifier": {
+      "input": "ValueError: The input size is not aligned with the quantized weight shape. This can be caused by too large tensor parallel size.",
+      "expected_category": "CONFIGURATION",
+      "expected_status": "FAIL"
+    }
+  }
+}

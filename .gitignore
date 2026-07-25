@@ -1,0 +1,24 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.coverage
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.venv/
+venv/
+build/
+dist/
+
+# Generated evidence and remote-operation artifacts.
+evidence/
+artifacts/
+logs/
+*.log
+
+# Local credentials and machine-specific overrides.
+.env
+*.secret
+*.token
+local/
+

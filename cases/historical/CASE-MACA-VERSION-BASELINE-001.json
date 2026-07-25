@@ -1,0 +1,72 @@
+{
+  "$schema": "../../schemas/regression-case.schema.json",
+  "schema_version": "1.0.0",
+  "case_id": "CASE-MACA-VERSION-BASELINE-001",
+  "title": "Maintained vLLM-MetaX line requires an unavailable MACA baseline",
+  "description": "Maintainer guidance required MACA 3.8 for vLLM-MetaX after 0.21, while the public validation host provided MACA 3.5.3.20.",
+  "kind": "edge_case",
+  "authority": "verified",
+  "provenance": {
+    "source_type": "support_ticket",
+    "reference": "plans_and_execution/execution070211.md#14-maintainer-maca-38-baseline",
+    "captured_at": "2026-07-02T07:19:29Z",
+    "owner": "vLLM-MetaX maintainers",
+    "confidentiality": "public",
+    "sanitization_notes": [
+      "Paraphrased the public maintainer response instead of copying correspondence.",
+      "Removed account names and machine identifiers."
+    ]
+  },
+  "model": {
+    "source_kind": "local",
+    "locator": "sanitized/models/current-line-validation-target",
+    "revision": null,
+    "structure_fingerprint": null,
+    "fixture": null,
+    "metadata_overrides": {}
+  },
+  "environment": {
+    "fixture": null,
+    "gpu_models": ["MetaX C500"],
+    "minimum_device_count": 2,
+    "minimum_memory_gib": 64,
+    "software_versions": {
+      "maca_available": "3.5.3.20",
+      "maca_required": "3.8.0.x",
+      "vllm_metax": ">0.21.0"
+    },
+    "fingerprint": null
+  },
+  "capability": {
+    "capability_id": null,
+    "manifest": null,
+    "digest": null,
+    "minimum_authority": "official"
+  },
+  "execution": {
+    "mode": "static-only",
+    "requires_gpu": false,
+    "required_device_count": 0,
+    "network_required": false,
+    "timeout_seconds": 300,
+    "arguments": ["vllm-metax", "doctor", "<MODEL>", "--output-dir", "<OUTPUT>"],
+    "environment_variables": {}
+  },
+  "expected": {
+    "final_status": "UNKNOWN",
+    "stage_statuses": {
+      "static_model": "UNKNOWN",
+      "environment": "UNKNOWN",
+      "capability_match": "UNKNOWN",
+      "runtime": "UNKNOWN"
+    },
+    "required_findings": [],
+    "forbidden_rule_ids": [],
+    "runtime_error_category": null,
+    "rationale": "The available public environment cannot validate the maintained target baseline; this is an evidence gap, not proof that the model is unsupported."
+  },
+  "metrics": ["none"],
+  "artifacts": [],
+  "tags": ["c500", "environment", "maca", "version-baseline"],
+  "extensions": {}
+}

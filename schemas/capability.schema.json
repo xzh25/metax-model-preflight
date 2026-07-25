@@ -1,0 +1,733 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:metax:model-preflight:schema:capability:1.0.0",
+  "title": "MetaX Model Preflight Capability Manifest",
+  "description": "Machine-readable description of a MetaX deployment target. Null constraint values mean that the capability is unknown or not declared; they never mean unsupported.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "$schema",
+    "schema_version",
+    "capability_id",
+    "display_name",
+    "authority",
+    "authority_details",
+    "target",
+    "constraints",
+    "sources",
+    "lifecycle",
+    "notes",
+    "extensions"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "minLength": 1
+    },
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "capability_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{2,127}$"
+    },
+    "display_name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "authority": {
+      "$ref": "#/$defs/authority",
+      "description": "Producer-declared authority. Effective authority is determined separately from auditable provenance and lifecycle; this label alone is never a trust root."
+    },
+    "authority_details": {
+      "$ref": "#/$defs/authorityDetails"
+    },
+    "target": {
+      "$ref": "#/$defs/target"
+    },
+    "constraints": {
+      "$ref": "#/$defs/constraints"
+    },
+    "sources": {
+      "type": "array",
+      "description": "Provenance records. An official/verified declaration needs at least one authority-eligible source with a locator or digest and retrieved_at to become effectively authoritative.",
+      "items": {
+        "$ref": "#/$defs/source"
+      }
+    },
+    "lifecycle": {
+      "$ref": "#/$defs/lifecycle",
+      "description": "Validity window used by the trust layer. Expired or not-yet-valid manifests cannot produce authoritative PASS/FAIL decisions."
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "extensions": {
+      "type": "object",
+      "description": "Namespaced extension values. Extension keys should use a reverse-DNS or project prefix.",
+      "propertyNames": {
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+      },
+      "additionalProperties": true
+    }
+  },
+  "$defs": {
+    "authority": {
+      "type": "string",
+      "enum": [
+        "official",
+        "verified",
+        "observed",
+        "provisional"
+      ]
+    },
+    "authorityDetails": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "issuer",
+        "statement"
+      ],
+      "properties": {
+        "issuer": {
+          "type": "string",
+          "minLength": 1
+        },
+        "statement": {
+          "type": "string",
+          "minLength": 1
+        },
+        "contact": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "signature": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Optional detached-signature reference; not an inline secret."
+        }
+      }
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "vendor",
+        "product_family",
+        "gpu_models",
+        "device_memory_gib",
+        "device_count",
+        "device_topologies"
+      ],
+      "properties": {
+        "vendor": {
+          "type": "string",
+          "minLength": 1
+        },
+        "product_family": {
+          "type": "string",
+          "minLength": 1
+        },
+        "gpu_models": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "device_memory_gib": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          ]
+        },
+        "device_count": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "integer",
+              "minimum": 1
+            }
+          ]
+        },
+        "device_topologies": {
+          "$ref": "#/$defs/nullableStringSet"
+        }
+      }
+    },
+    "constraints": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "coverage",
+        "model_architectures",
+        "quantization_algorithms",
+        "bits",
+        "group_sizes",
+        "packing_layouts",
+        "scale_dtypes",
+        "compute_dtypes",
+        "zero_point_modes",
+        "quantization_profiles",
+        "software_components",
+        "kernel_features",
+        "known_incompatibilities",
+        "resource_limits"
+      ],
+      "properties": {
+        "coverage": {
+          "$ref": "#/$defs/constraintCoverage"
+        },
+        "model_architectures": {
+          "$ref": "#/$defs/nullableStringSet"
+        },
+        "quantization_algorithms": {
+          "$ref": "#/$defs/nullableStringSet"
+        },
+        "bits": {
+          "$ref": "#/$defs/nullableIntegerSet"
+        },
+        "group_sizes": {
+          "$ref": "#/$defs/nullableGroupSizeSet"
+        },
+        "packing_layouts": {
+          "$ref": "#/$defs/nullableStringSet"
+        },
+        "scale_dtypes": {
+          "$ref": "#/$defs/nullableStringSet"
+        },
+        "compute_dtypes": {
+          "$ref": "#/$defs/nullableStringSet"
+        },
+        "zero_point_modes": {
+          "$ref": "#/$defs/nullableStringSet"
+        },
+        "quantization_profiles": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/quantizationProfile"
+              }
+            }
+          ]
+        },
+        "software_components": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/softwareComponent"
+              }
+            }
+          ]
+        },
+        "kernel_features": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/kernelFeature"
+              }
+            }
+          ]
+        },
+        "known_incompatibilities": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/knownIncompatibility"
+              }
+            }
+          ]
+        },
+        "resource_limits": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/resourceLimits"
+            }
+          ]
+        }
+      }
+    },
+    "constraintCoverage": {
+      "type": "object",
+      "description": "Whether a declared dimension is exhaustive. A value absent from a partial or unknown declaration cannot be treated as unsupported.",
+      "additionalProperties": false,
+      "required": [
+        "model_architectures",
+        "quantization_algorithms",
+        "bits",
+        "group_sizes",
+        "packing_layouts",
+        "scale_dtypes",
+        "compute_dtypes",
+        "zero_point_modes",
+        "quantization_profiles",
+        "software_components",
+        "kernel_features",
+        "known_incompatibilities"
+      ],
+      "properties": {
+        "model_architectures": {
+          "$ref": "#/$defs/coverage"
+        },
+        "quantization_algorithms": {
+          "$ref": "#/$defs/coverage"
+        },
+        "bits": {
+          "$ref": "#/$defs/coverage"
+        },
+        "group_sizes": {
+          "$ref": "#/$defs/coverage"
+        },
+        "packing_layouts": {
+          "$ref": "#/$defs/coverage"
+        },
+        "scale_dtypes": {
+          "$ref": "#/$defs/coverage"
+        },
+        "compute_dtypes": {
+          "$ref": "#/$defs/coverage"
+        },
+        "zero_point_modes": {
+          "$ref": "#/$defs/coverage"
+        },
+        "quantization_profiles": {
+          "$ref": "#/$defs/coverage"
+        },
+        "software_components": {
+          "$ref": "#/$defs/coverage"
+        },
+        "kernel_features": {
+          "$ref": "#/$defs/coverage"
+        },
+        "known_incompatibilities": {
+          "$ref": "#/$defs/coverage"
+        }
+      }
+    },
+    "coverage": {
+      "type": "string",
+      "enum": [
+        "exhaustive",
+        "partial",
+        "unknown"
+      ]
+    },
+    "quantizationProfile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "profile_id",
+        "quantization_algorithm",
+        "model_architectures",
+        "bits",
+        "group_sizes",
+        "packing_layouts",
+        "scale_dtypes",
+        "compute_dtypes",
+        "zero_point_modes",
+        "parameters",
+        "source_ids"
+      ],
+      "properties": {
+        "profile_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,127}$"
+        },
+        "quantization_algorithm": {
+          "type": "string",
+          "minLength": 1
+        },
+        "model_architectures": {
+          "$ref": "#/$defs/nullableStringSet"
+        },
+        "bits": {
+          "$ref": "#/$defs/nullableIntegerSet"
+        },
+        "group_sizes": {
+          "$ref": "#/$defs/nullableGroupSizeSet"
+        },
+        "packing_layouts": {
+          "$ref": "#/$defs/nullableStringSet"
+        },
+        "scale_dtypes": {
+          "$ref": "#/$defs/nullableStringSet"
+        },
+        "compute_dtypes": {
+          "$ref": "#/$defs/nullableStringSet"
+        },
+        "zero_point_modes": {
+          "$ref": "#/$defs/nullableStringSet"
+        },
+        "parameters": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "source_ids": {
+          "$ref": "#/$defs/stringSet"
+        }
+      }
+    },
+    "softwareComponent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "version_spec",
+        "state",
+        "source_ids"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version_spec": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "A declared version expression. The parser and comparison convention must be documented by the producer."
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "supported",
+            "unsupported",
+            "unknown"
+          ]
+        },
+        "source_ids": {
+          "$ref": "#/$defs/stringSet"
+        }
+      }
+    },
+    "kernelFeature": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "state",
+        "parameters",
+        "source_ids"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "supported",
+            "unsupported",
+            "unknown"
+          ]
+        },
+        "parameters": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "source_ids": {
+          "$ref": "#/$defs/stringSet"
+        }
+      }
+    },
+    "knownIncompatibility": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "incompatibility_id",
+        "description",
+        "condition",
+        "remediation",
+        "source_ids"
+      ],
+      "properties": {
+        "incompatibility_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,127}$"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "condition": {
+          "type": "object",
+          "description": "A producer-defined declarative condition. Its language and version must be identified in extensions.",
+          "additionalProperties": true
+        },
+        "remediation": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source_ids": {
+          "$ref": "#/$defs/stringSet"
+        }
+      }
+    },
+    "resourceLimits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "minimum_device_memory_gib",
+        "maximum_model_size_gib",
+        "maximum_sequence_length",
+        "minimum_device_count"
+      ],
+      "properties": {
+        "minimum_device_memory_gib": {
+          "$ref": "#/$defs/nullablePositiveNumber"
+        },
+        "maximum_model_size_gib": {
+          "$ref": "#/$defs/nullablePositiveNumber"
+        },
+        "maximum_sequence_length": {
+          "$ref": "#/$defs/nullablePositiveInteger"
+        },
+        "minimum_device_count": {
+          "$ref": "#/$defs/nullablePositiveInteger"
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_id",
+        "kind",
+        "title",
+        "uri",
+        "digest",
+        "retrieved_at",
+        "notes"
+      ],
+      "properties": {
+        "source_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,127}$"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "vendor_manifest",
+            "vendor_document",
+            "verified_test",
+            "runtime_observation",
+            "historical_case",
+            "internal_note"
+          ]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "uri": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "digest": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/digest"
+            }
+          ]
+        },
+        "retrieved_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "notes": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "lifecycle": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "created_at",
+        "updated_at",
+        "valid_from",
+        "expires_at",
+        "supersedes"
+      ],
+      "properties": {
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "valid_from": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "expires_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "supersedes": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "digest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "algorithm",
+        "value"
+      ],
+      "properties": {
+        "algorithm": {
+          "type": "string",
+          "enum": [
+            "sha256",
+            "blake3"
+          ]
+        },
+        "value": {
+          "type": "string",
+          "pattern": "^[A-Fa-f0-9]{64}$"
+        }
+      }
+    },
+    "stringSet": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "nullableStringSet": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/stringSet"
+        }
+      ]
+    },
+    "nullableIntegerSet": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ]
+    },
+    "nullableGroupSizeSet": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string",
+                "minLength": 1
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "nullablePositiveNumber": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      ]
+    },
+    "nullablePositiveInteger": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "integer",
+          "minimum": 1
+        }
+      ]
+    }
+  }
+}

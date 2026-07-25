@@ -1,0 +1,1061 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:metax:model-preflight:schema:report:1.0.0",
+  "title": "MetaX Model Preflight Evidence Report",
+  "description": "Versioned evidence report for static model checks, MetaX environment checks, capability matching, and minimal runtime verification.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "$schema",
+    "schema_version",
+    "report_id",
+    "generated_at",
+    "tool",
+    "request",
+    "model",
+    "environment",
+    "capability",
+    "stages",
+    "findings",
+    "decision",
+    "evidence",
+    "validity",
+    "extensions"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "minLength": 1
+    },
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "report_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{7,127}$"
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "tool": {
+      "$ref": "#/$defs/tool"
+    },
+    "request": {
+      "$ref": "#/$defs/request"
+    },
+    "model": {
+      "$ref": "#/$defs/model"
+    },
+    "environment": {
+      "$ref": "#/$defs/environment"
+    },
+    "capability": {
+      "$ref": "#/$defs/capabilityReference"
+    },
+    "stages": {
+      "$ref": "#/$defs/stages"
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/finding"
+      }
+    },
+    "decision": {
+      "$ref": "#/$defs/decision"
+    },
+    "evidence": {
+      "$ref": "#/$defs/evidence"
+    },
+    "validity": {
+      "$ref": "#/$defs/validity"
+    },
+    "extensions": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+      },
+      "additionalProperties": true
+    }
+  },
+  "$defs": {
+    "status": {
+      "type": "string",
+      "enum": [
+        "PASS",
+        "FAIL",
+        "UNKNOWN"
+      ]
+    },
+    "tool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "version",
+        "ruleset_version",
+        "build_revision"
+      ],
+      "properties": {
+        "name": {
+          "const": "metax-model-preflight"
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "ruleset_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "build_revision": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "model_input",
+        "requested_revision",
+        "mode",
+        "options"
+      ],
+      "properties": {
+        "model_input": {
+          "type": "string",
+          "minLength": 1
+        },
+        "requested_revision": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "full",
+            "static-only"
+          ]
+        },
+        "options": {
+          "type": "object",
+          "description": "Sanitized effective options. Tokens and credentials must never be included.",
+          "additionalProperties": true
+        }
+      }
+    },
+    "model": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "inspection_status",
+        "source_kind",
+        "source",
+        "resolved_revision",
+        "architecture",
+        "quantization",
+        "files",
+        "config_summary",
+        "structure_fingerprint"
+      ],
+      "properties": {
+        "inspection_status": {
+          "$ref": "#/$defs/status"
+        },
+        "source_kind": {
+          "type": "string",
+          "enum": [
+            "local",
+            "huggingface"
+          ]
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1
+        },
+        "resolved_revision": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "architecture": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "quantization": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/quantization"
+            }
+          ]
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/modelFile"
+          }
+        },
+        "config_summary": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "structure_fingerprint": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/digest"
+            }
+          ]
+        }
+      }
+    },
+    "quantization": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "algorithm",
+        "bits",
+        "group_size",
+        "packing_layout",
+        "scale_dtype",
+        "compute_dtype",
+        "zero_point_mode",
+        "parameters"
+      ],
+      "properties": {
+        "algorithm": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "bits": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "group_size": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string",
+              "minLength": 1
+            }
+          ]
+        },
+        "packing_layout": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "scale_dtype": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "compute_dtype": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "zero_point_mode": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "parameters": {
+          "type": "object",
+          "additionalProperties": true
+        }
+      }
+    },
+    "modelFile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "size_bytes",
+        "digest",
+        "header_digest"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "size_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "digest": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/digest"
+            }
+          ]
+        },
+        "header_digest": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/digest"
+            }
+          ]
+        }
+      }
+    },
+    "environment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "probe_status",
+        "host_id",
+        "gpu_devices",
+        "software_components",
+        "hardware_fingerprint",
+        "software_fingerprint"
+      ],
+      "properties": {
+        "probe_status": {
+          "$ref": "#/$defs/status"
+        },
+        "host_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "A redacted or one-way host identifier; raw hostnames are optional."
+        },
+        "gpu_devices": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/gpuDevice"
+          }
+        },
+        "software_components": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/observedComponent"
+          }
+        },
+        "hardware_fingerprint": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/digest"
+            }
+          ]
+        },
+        "software_fingerprint": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/digest"
+            }
+          ]
+        }
+      }
+    },
+    "gpuDevice": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "index",
+        "vendor",
+        "model",
+        "memory_gib",
+        "device_id",
+        "probe_status"
+      ],
+      "properties": {
+        "index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "vendor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "memory_gib": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          ]
+        },
+        "device_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "probe_status": {
+          "$ref": "#/$defs/status"
+        }
+      }
+    },
+    "observedComponent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "version",
+        "probe_status",
+        "source",
+        "evidence_refs"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "probe_status": {
+          "$ref": "#/$defs/status"
+        },
+        "source": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "evidence_refs": {
+          "$ref": "#/$defs/stringSet"
+        }
+      }
+    },
+    "capabilityReference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "match_status",
+        "capability_id",
+        "schema_version",
+        "authority",
+        "digest",
+        "snapshot_artifact",
+        "matched_profile_ids",
+        "notes"
+      ],
+      "properties": {
+        "match_status": {
+          "$ref": "#/$defs/status"
+        },
+        "capability_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "schema_version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "authority": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Producer-declared capability authority. Consult match_status, findings, and notes for whether provenance and lifecycle made it effective for this report.",
+          "enum": [
+            "official",
+            "verified",
+            "observed",
+            "provisional",
+            null
+          ]
+        },
+        "digest": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/digest"
+            }
+          ]
+        },
+        "snapshot_artifact": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "matched_profile_ids": {
+          "$ref": "#/$defs/stringSet"
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "stages": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "static_model",
+        "environment",
+        "capability_match",
+        "runtime"
+      ],
+      "properties": {
+        "static_model": {
+          "$ref": "#/$defs/stage"
+        },
+        "environment": {
+          "$ref": "#/$defs/stage"
+        },
+        "capability_match": {
+          "$ref": "#/$defs/stage"
+        },
+        "runtime": {
+          "$ref": "#/$defs/stage"
+        }
+      }
+    },
+    "stage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "reason_code",
+        "summary",
+        "started_at",
+        "finished_at",
+        "duration_ms",
+        "finding_ids",
+        "checks"
+      ],
+      "properties": {
+        "status": {
+          "$ref": "#/$defs/status"
+        },
+        "reason_code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1
+        },
+        "started_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "finished_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "duration_ms": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "finding_ids": {
+          "$ref": "#/$defs/stringSet"
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/check"
+          }
+        }
+      }
+    },
+    "check": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "status",
+        "reason_code",
+        "duration_ms",
+        "evidence_refs"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "$ref": "#/$defs/status"
+        },
+        "reason_code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "duration_ms": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "evidence_refs": {
+          "$ref": "#/$defs/stringSet"
+        }
+      }
+    },
+    "finding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "finding_id",
+        "rule_id",
+        "status",
+        "category",
+        "severity",
+        "message",
+        "inputs",
+        "evidence_refs",
+        "source_ids",
+        "remediation",
+        "details"
+      ],
+      "properties": {
+        "finding_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{2,127}$"
+        },
+        "rule_id": {
+          "type": "string",
+          "pattern": "^MXPF-(?:[A-Z]+-[0-9]{3}|(?:000|016)-[A-Z0-9-]+)$"
+        },
+        "status": {
+          "$ref": "#/$defs/status"
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "model_metadata",
+            "structure_integrity",
+            "capability_match",
+            "environment_compatibility",
+            "kernel_availability",
+            "resource_capacity",
+            "runtime"
+          ]
+        },
+        "severity": {
+          "type": "string",
+          "enum": [
+            "info",
+            "warning",
+            "error"
+          ]
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1
+        },
+        "inputs": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "evidence_refs": {
+          "$ref": "#/$defs/stringSet"
+        },
+        "source_ids": {
+          "$ref": "#/$defs/stringSet"
+        },
+        "remediation": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "details": {
+          "type": "object",
+          "additionalProperties": true
+        }
+      }
+    },
+    "decision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "deployable",
+        "summary",
+        "reason_code",
+        "decisive_finding_ids"
+      ],
+      "properties": {
+        "status": {
+          "$ref": "#/$defs/status"
+        },
+        "deployable": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reason_code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "decisive_finding_ids": {
+          "$ref": "#/$defs/stringSet"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "PASS"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "deployable": {
+                "const": true
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "FAIL"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "deployable": {
+                "const": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "UNKNOWN"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "deployable": {
+                "const": null
+              }
+            }
+          }
+        }
+      ]
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "bundle_format",
+        "artifacts",
+        "redactions",
+        "reproduction"
+      ],
+      "properties": {
+        "bundle_format": {
+          "const": "metax-preflight-evidence/1"
+        },
+        "artifacts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/artifact"
+          }
+        },
+        "redactions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "reproduction": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "command",
+            "network_required",
+            "gpu_required",
+            "notes"
+          ],
+          "properties": {
+            "command": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string"
+              }
+            },
+            "network_required": {
+              "type": "boolean"
+            },
+            "gpu_required": {
+              "type": "boolean"
+            },
+            "notes": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "artifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "artifact_id",
+        "path",
+        "media_type",
+        "digest",
+        "size_bytes",
+        "redacted"
+      ],
+      "properties": {
+        "artifact_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{2,127}$"
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "media_type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "digest": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/digest"
+            }
+          ]
+        },
+        "size_bytes": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "redacted": {
+          "type": "boolean"
+        }
+      }
+    },
+    "validity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "assessed_at",
+        "reason",
+        "staleness_inputs",
+        "invalidated_by"
+      ],
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "VALID",
+            "STALE",
+            "UNKNOWN"
+          ]
+        },
+        "assessed_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        },
+        "staleness_inputs": {
+          "$ref": "#/$defs/stalenessInputs"
+        },
+        "invalidated_by": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "model",
+              "hardware",
+              "driver",
+              "maca",
+              "mcoplib",
+              "vllm_metax",
+              "pytorch",
+              "capability",
+              "ruleset",
+              "tool"
+            ]
+          }
+        }
+      }
+    },
+    "stalenessInputs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "model_fingerprint",
+        "hardware_fingerprint",
+        "software_fingerprint",
+        "capability_digest",
+        "ruleset_version",
+        "tool_version"
+      ],
+      "properties": {
+        "model_fingerprint": {
+          "$ref": "#/$defs/nullableDigest"
+        },
+        "hardware_fingerprint": {
+          "$ref": "#/$defs/nullableDigest"
+        },
+        "software_fingerprint": {
+          "$ref": "#/$defs/nullableDigest"
+        },
+        "capability_digest": {
+          "$ref": "#/$defs/nullableDigest"
+        },
+        "ruleset_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tool_version": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "digest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "algorithm",
+        "value"
+      ],
+      "properties": {
+        "algorithm": {
+          "type": "string",
+          "enum": [
+            "sha256",
+            "blake3"
+          ]
+        },
+        "value": {
+          "type": "string",
+          "pattern": "^[A-Fa-f0-9]{64}$"
+        }
+      }
+    },
+    "nullableDigest": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/digest"
+        }
+      ]
+    },
+    "stringSet": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  }
+}

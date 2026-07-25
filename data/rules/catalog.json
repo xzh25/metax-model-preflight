@@ -1,0 +1,715 @@
+{
+  "schema_version": "1.0.0",
+  "catalog_id": "metax-preflight-first-phase",
+  "catalog_authority": "provisional",
+  "status_policy": "../../docs/status-semantics.md",
+  "description": "首期 15 条稳定规则契约。规则逻辑可以稳定存在，但任何 MetaX 支持值都必须来自可追溯能力数据，不能由本目录臆造。",
+  "rules": [
+    {
+      "rule_id": "MXPF-MODEL-001",
+      "title": "量化算法支持性",
+      "stage": "capability_match",
+      "category": "model_metadata",
+      "decision_category": "capability_membership",
+      "scope": [
+        "gptq",
+        "awq",
+        "other"
+      ],
+      "input_fields": [
+        "model.quantization.algorithm",
+        "capability.constraints.quantization_algorithms",
+        "capability.constraints.coverage.quantization_algorithms",
+        "capability.constraints.quantization_profiles",
+        "capability.authority"
+      ],
+      "decision": {
+        "pass_when": "模型算法被可信能力 profile 明确正向声明支持，且上下文约束均匹配。",
+        "fail_when": "可信能力数据明确标记该算法 unsupported，或 exhaustive 算法集合明确排除该算法。",
+        "unknown_when": "模型算法无法识别、能力值为 null、覆盖范围为 partial/unknown 且未命中，或 authority=provisional。"
+      },
+      "remediation": [
+        "确认模型 quantization_config 与实际权重格式。",
+        "获取当前 mcoplib/kernel 对应的官方能力清单。",
+        "若算法确实不支持，改用受支持的原始模型或在本工具之外完成转换/重新量化。"
+      ],
+      "data_source_requirements": [
+        {
+          "fact": "模型量化算法",
+          "accepted_authorities": [
+            "observed",
+            "verified"
+          ],
+          "must_be_exhaustive_for_negative": false,
+          "missing_result": "UNKNOWN"
+        },
+        {
+          "fact": "MetaX 支持的量化算法",
+          "accepted_authorities": [
+            "official",
+            "verified"
+          ],
+          "must_be_exhaustive_for_negative": true,
+          "missing_result": "UNKNOWN"
+        }
+      ]
+    },
+    {
+      "rule_id": "MXPF-MODEL-002",
+      "title": "模型架构支持性",
+      "stage": "capability_match",
+      "category": "model_metadata",
+      "decision_category": "capability_membership",
+      "scope": [
+        "all"
+      ],
+      "input_fields": [
+        "model.architecture",
+        "capability.constraints.model_architectures",
+        "capability.constraints.coverage.model_architectures",
+        "capability.constraints.quantization_profiles",
+        "capability.authority"
+      ],
+      "decision": {
+        "pass_when": "解析出的模型架构被可信能力 profile 明确支持。",
+        "fail_when": "可信能力数据明确标记该架构 unsupported，或 exhaustive 架构集合明确排除该架构。",
+        "unknown_when": "架构无法确定、能力列表为 null、列表非 exhaustive 且未命中，或只有 provisional 数据。"
+      },
+      "remediation": [
+        "核对 config.json 中 architectures/model_type。",
+        "使用官方支持矩阵中列出的架构，或向 vLLM-MetaX/kernel 团队确认。"
+      ],
+      "data_source_requirements": [
+        {
+          "fact": "模型架构",
+          "accepted_authorities": [
+            "observed",
+            "verified"
+          ],
+          "must_be_exhaustive_for_negative": false,
+          "missing_result": "UNKNOWN"
+        },
+        {
+          "fact": "受支持架构集合",
+          "accepted_authorities": [
+            "official",
+            "verified"
+          ],
+          "must_be_exhaustive_for_negative": true,
+          "missing_result": "UNKNOWN"
+        }
+      ]
+    },
+    {
+      "rule_id": "MXPF-QUANT-001",
+      "title": "量化 bits 支持性",
+      "stage": "capability_match",
+      "category": "capability_match",
+      "decision_category": "capability_membership",
+      "scope": [
+        "gptq",
+        "awq"
+      ],
+      "input_fields": [
+        "model.quantization.bits",
+        "capability.constraints.bits",
+        "capability.constraints.coverage.bits",
+        "capability.constraints.quantization_profiles",
+        "capability.authority"
+      ],
+      "decision": {
+        "pass_when": "bits 在算法、架构和其他 profile 上下文一致的可信支持项中。",
+        "fail_when": "可信 profile 明确排除该 bits，或 exhaustive bits 集合在同一上下文中明确不包含它。",
+        "unknown_when": "bits 缺失、能力为 null、只能得到跨 profile 的扁平列表、覆盖不完整或来源 provisional。"
+      },
+      "remediation": [
+        "确认量化配置中的 bits 与 packed tensor dtype/shape 一致。",
+        "选择已被当前 kernel 能力 profile 明确支持的量化版本。"
+      ],
+      "data_source_requirements": [
+        {
+          "fact": "模型 bits",
+          "accepted_authorities": [
+            "observed",
+            "verified"
+          ],
+          "must_be_exhaustive_for_negative": false,
+          "missing_result": "UNKNOWN"
+        },
+        {
+          "fact": "指定算法与架构下支持的 bits",
+          "accepted_authorities": [
+            "official",
+            "verified"
+          ],
+          "must_be_exhaustive_for_negative": true,
+          "missing_result": "UNKNOWN"
+        }
+      ]
+    },
+    {
+      "rule_id": "MXPF-QUANT-002",
+      "title": "group size 支持性",
+      "stage": "capability_match",
+      "category": "capability_match",
+      "decision_category": "capability_membership",
+      "scope": [
+        "gptq",
+        "awq"
+      ],
+      "input_fields": [
+        "model.quantization.group_size",
+        "capability.constraints.group_sizes",
+        "capability.constraints.coverage.group_sizes",
+        "capability.constraints.quantization_profiles",
+        "capability.authority"
+      ],
+      "decision": {
+        "pass_when": "标准化后的 group size 命中同算法、bits、架构下的可信 profile。",
+        "fail_when": "可信 profile 明确不支持该 group size，或 exhaustive 集合明确排除。",
+        "unknown_when": "group size 缺失/含义未标准化、能力为 null、上下文组合不完整或来源 provisional。"
+      },
+      "remediation": [
+        "核对 config 与 scale/qzeros 的分组维度。",
+        "改用当前 MetaX kernel 已确认支持的 group size 模型。"
+      ],
+      "data_source_requirements": [
+        {
+          "fact": "模型 group size 及其标准化语义",
+          "accepted_authorities": [
+            "observed",
+            "verified"
+          ],
+          "must_be_exhaustive_for_negative": false,
+          "missing_result": "UNKNOWN"
+        },
+        {
+          "fact": "目标 profile 支持的 group size",
+          "accepted_authorities": [
+            "official",
+            "verified"
+          ],
+          "must_be_exhaustive_for_negative": true,
+          "missing_result": "UNKNOWN"
+        }
+      ]
+    },
+    {
+      "rule_id": "MXPF-QUANT-003",
+      "title": "packing layout 支持性",
+      "stage": "capability_match",
+      "category": "capability_match",
+      "decision_category": "capability_membership",
+      "scope": [
+        "gptq",
+        "awq"
+      ],
+      "input_fields": [
+        "model.quantization.packing_layout",
+        "model.tensor_inventory",
+        "capability.constraints.packing_layouts",
+        "capability.constraints.coverage.packing_layouts",
+        "capability.constraints.quantization_profiles",
+        "capability.authority"
+      ],
+      "decision": {
+        "pass_when": "由权重结构识别出的 packing layout 命中可信的完整 capability profile。",
+        "fail_when": "权威 profile 明确标记该 layout 不受支持，或 exhaustive layout 集合在相同上下文明确排除。",
+        "unknown_when": "无法仅由 header 唯一识别 layout、能力为 null、profile 组合不完整或来源 provisional。"
+      },
+      "remediation": [
+        "提供能区分 packing 变体的权重指纹与生成工具信息。",
+        "选择由当前 mcoplib/kernel 明确支持的 packing 版本。"
+      ],
+      "data_source_requirements": [
+        {
+          "fact": "模型 packing layout 识别规则",
+          "accepted_authorities": [
+            "verified",
+            "observed"
+          ],
+          "must_be_exhaustive_for_negative": false,
+          "missing_result": "UNKNOWN"
+        },
+        {
+          "fact": "kernel 支持的 packing layout",
+          "accepted_authorities": [
+            "official",
+            "verified"
+          ],
+          "must_be_exhaustive_for_negative": true,
+          "missing_result": "UNKNOWN"
+        }
+      ]
+    },
+    {
+      "rule_id": "MXPF-QUANT-004",
+      "title": "scale dtype 支持性",
+      "stage": "capability_match",
+      "category": "capability_match",
+      "decision_category": "capability_membership",
+      "scope": [
+        "gptq",
+        "awq"
+      ],
+      "input_fields": [
+        "model.quantization.scale_dtype",
+        "model.tensor_inventory.scale_tensors",
+        "capability.constraints.scale_dtypes",
+        "capability.constraints.coverage.scale_dtypes",
+        "capability.constraints.quantization_profiles",
+        "capability.authority"
+      ],
+      "decision": {
+        "pass_when": "所有相关 scale tensor 的实际 dtype 一致，并命中可信 profile。",
+        "fail_when": "可信 profile 明确不支持该 dtype，或同一模型内 scale dtype 自相矛盾且格式不允许。",
+        "unknown_when": "scale tensor 未找到、dtype 识别不完整、能力为 null/非 exhaustive 或来源 provisional。"
+      },
+      "remediation": [
+        "核对 scale tensor 的真实 dtype，而非只读配置声明。",
+        "使用 kernel 已确认支持的 scale dtype 权重。"
+      ],
+      "data_source_requirements": [
+        {
+          "fact": "scale tensor 的实际 dtype",
+          "accepted_authorities": [
+            "observed"
+          ],
+          "must_be_exhaustive_for_negative": false,
+          "missing_result": "UNKNOWN"
+        },
+        {
+          "fact": "profile 支持的 scale dtype",
+          "accepted_authorities": [
+            "official",
+            "verified"
+          ],
+          "must_be_exhaustive_for_negative": true,
+          "missing_result": "UNKNOWN"
+        }
+      ]
+    },
+    {
+      "rule_id": "MXPF-QUANT-005",
+      "title": "compute dtype 支持性",
+      "stage": "capability_match",
+      "category": "capability_match",
+      "decision_category": "capability_membership",
+      "scope": [
+        "gptq",
+        "awq"
+      ],
+      "input_fields": [
+        "model.quantization.compute_dtype",
+        "request.options.dtype",
+        "capability.constraints.compute_dtypes",
+        "capability.constraints.coverage.compute_dtypes",
+        "capability.constraints.quantization_profiles",
+        "capability.authority"
+      ],
+      "decision": {
+        "pass_when": "有效 compute dtype 被可信 capability profile 明确支持。",
+        "fail_when": "请求的 compute dtype 被可信 profile 明确标记不支持，或 exhaustive 集合明确排除。",
+        "unknown_when": "有效 dtype 无法由模型与运行参数共同确定、能力为 null/不完整或来源 provisional。"
+      },
+      "remediation": [
+        "显式指定与模型和 kernel 都兼容的运行 dtype。",
+        "核对 vLLM-MetaX 的 dtype 默认值是否随版本变化。"
+      ],
+      "data_source_requirements": [
+        {
+          "fact": "本次运行的有效 compute dtype",
+          "accepted_authorities": [
+            "observed",
+            "verified"
+          ],
+          "must_be_exhaustive_for_negative": false,
+          "missing_result": "UNKNOWN"
+        },
+        {
+          "fact": "profile 支持的 compute dtype",
+          "accepted_authorities": [
+            "official",
+            "verified"
+          ],
+          "must_be_exhaustive_for_negative": true,
+          "missing_result": "UNKNOWN"
+        }
+      ]
+    },
+    {
+      "rule_id": "MXPF-QUANT-006",
+      "title": "zero-point 模式支持性",
+      "stage": "capability_match",
+      "category": "capability_match",
+      "decision_category": "capability_membership",
+      "scope": [
+        "gptq",
+        "awq"
+      ],
+      "input_fields": [
+        "model.quantization.zero_point_mode",
+        "model.tensor_inventory.zero_point_tensors",
+        "capability.constraints.zero_point_modes",
+        "capability.constraints.coverage.zero_point_modes",
+        "capability.constraints.quantization_profiles",
+        "capability.authority"
+      ],
+      "decision": {
+        "pass_when": "从配置和权重共同确认的 zero-point/symmetric 模式命中可信 profile。",
+        "fail_when": "配置与权重在 zero-point 模式上确定性矛盾，或可信 profile 明确不支持该模式。",
+        "unknown_when": "模式无法识别、zero-point tensor 证据不足、能力为 null/不完整或来源 provisional。"
+      },
+      "remediation": [
+        "确认 symmetric/asymmetric 与 zero-point tensor 是否一致。",
+        "选择当前 kernel 明确支持的 zero-point 模式模型。"
+      ],
+      "data_source_requirements": [
+        {
+          "fact": "模型 zero-point 模式",
+          "accepted_authorities": [
+            "observed",
+            "verified"
+          ],
+          "must_be_exhaustive_for_negative": false,
+          "missing_result": "UNKNOWN"
+        },
+        {
+          "fact": "profile 支持的 zero-point 模式",
+          "accepted_authorities": [
+            "official",
+            "verified"
+          ],
+          "must_be_exhaustive_for_negative": true,
+          "missing_result": "UNKNOWN"
+        }
+      ]
+    },
+    {
+      "rule_id": "MXPF-QUANT-007",
+      "title": "GPTQ desc_act 参数支持性",
+      "stage": "capability_match",
+      "category": "capability_match",
+      "decision_category": "capability_membership",
+      "scope": [
+        "gptq"
+      ],
+      "input_fields": [
+        "model.quantization.parameters.desc_act",
+        "capability.constraints.quantization_profiles",
+        "capability.authority"
+      ],
+      "decision": {
+        "pass_when": "有效 desc_act 值在同一 GPTQ profile 的 parameters 中被明确支持。",
+        "fail_when": "可信 GPTQ profile 明确禁止该 desc_act 值。",
+        "unknown_when": "默认值语义不明确、profile 未声明该参数或来源 provisional。"
+      },
+      "remediation": [
+        "确认量化工具版本以及 desc_act 的实际默认值。",
+        "使用与当前 kernel profile 匹配的 GPTQ 权重。"
+      ],
+      "data_source_requirements": [
+        {
+          "fact": "GPTQ desc_act 有效值",
+          "accepted_authorities": [
+            "observed",
+            "verified"
+          ],
+          "must_be_exhaustive_for_negative": false,
+          "missing_result": "UNKNOWN"
+        },
+        {
+          "fact": "kernel 对 desc_act 的支持",
+          "accepted_authorities": [
+            "official",
+            "verified"
+          ],
+          "must_be_exhaustive_for_negative": true,
+          "missing_result": "UNKNOWN"
+        }
+      ]
+    },
+    {
+      "rule_id": "MXPF-WEIGHT-001",
+      "title": "量化 tensor 命名与集合完整性",
+      "stage": "static_model",
+      "category": "structure_integrity",
+      "decision_category": "structural_invariant",
+      "scope": [
+        "gptq",
+        "awq"
+      ],
+      "input_fields": [
+        "model.architecture",
+        "model.quantization.algorithm",
+        "model.tensor_inventory.names",
+        "model.tensor_inventory.layer_coverage",
+        "format_contract.required_tensor_patterns"
+      ],
+      "decision": {
+        "pass_when": "可信格式契约要求的 tensor 组在所有适用层中完整且无冲突。",
+        "fail_when": "在已确定格式下，必需 tensor 组确定性缺失、重复冲突或层覆盖断裂。",
+        "unknown_when": "架构/格式变体无法识别、格式契约不完整，或 tensor 清单无法读取。"
+      },
+      "remediation": [
+        "检查模型分片是否完整以及 index.json 映射。",
+        "核对量化工具所生成的 tensor 命名版本。",
+        "重新获取完整权重；转换或重新量化不由本工具执行。"
+      ],
+      "data_source_requirements": [
+        {
+          "fact": "实际 tensor 名称和分层覆盖",
+          "accepted_authorities": [
+            "observed"
+          ],
+          "must_be_exhaustive_for_negative": true,
+          "missing_result": "UNKNOWN"
+        },
+        {
+          "fact": "格式所需 tensor 命名契约",
+          "accepted_authorities": [
+            "official",
+            "verified"
+          ],
+          "must_be_exhaustive_for_negative": true,
+          "missing_result": "UNKNOWN"
+        }
+      ]
+    },
+    {
+      "rule_id": "MXPF-WEIGHT-002",
+      "title": "packed tensor shape 一致性",
+      "stage": "static_model",
+      "category": "structure_integrity",
+      "decision_category": "structural_invariant",
+      "scope": [
+        "gptq",
+        "awq"
+      ],
+      "input_fields": [
+        "model.config_summary",
+        "model.quantization.bits",
+        "model.quantization.group_size",
+        "model.tensor_inventory.shapes",
+        "format_contract.shape_invariants"
+      ],
+      "decision": {
+        "pass_when": "所有适用层的 packed weight、scale、zero tensor shape 满足已验证格式不变量。",
+        "fail_when": "在格式与模型维度均确定时，任一必需 shape、packing 倍数或分组关系确定性不成立。",
+        "unknown_when": "格式不变量、模型维度或 tensor header 不完整，无法进行确定性计算。"
+      },
+      "remediation": [
+        "检查权重分片完整性及 config hidden/intermediate dimensions。",
+        "确认 bits、group size 与量化生成器版本。",
+        "重新获取正确权重；本工具不修改模型。"
+      ],
+      "data_source_requirements": [
+        {
+          "fact": "tensor shape 与模型维度",
+          "accepted_authorities": [
+            "observed"
+          ],
+          "must_be_exhaustive_for_negative": true,
+          "missing_result": "UNKNOWN"
+        },
+        {
+          "fact": "量化格式 shape 不变量",
+          "accepted_authorities": [
+            "official",
+            "verified"
+          ],
+          "must_be_exhaustive_for_negative": true,
+          "missing_result": "UNKNOWN"
+        }
+      ]
+    },
+    {
+      "rule_id": "MXPF-WEIGHT-003",
+      "title": "配置声明与实际权重一致性",
+      "stage": "static_model",
+      "category": "structure_integrity",
+      "decision_category": "structural_invariant",
+      "scope": [
+        "gptq",
+        "awq"
+      ],
+      "input_fields": [
+        "model.config_summary",
+        "model.quantization",
+        "model.tensor_inventory"
+      ],
+      "decision": {
+        "pass_when": "算法、bits、group size、dtype、层数和关键维度的配置声明均与实际权重证据一致。",
+        "fail_when": "同一字段存在可复核且无法由格式变体解释的直接矛盾。",
+        "unknown_when": "配置字段缺失、tensor 证据不足或格式变体使字段无法唯一反推。"
+      },
+      "remediation": [
+        "修复或替换与权重不一致的配置文件。",
+        "确保所有分片与模型 revision 来自同一版本。",
+        "不要仅为通过检查而手工猜测量化字段。"
+      ],
+      "data_source_requirements": [
+        {
+          "fact": "模型配置与 safetensors header",
+          "accepted_authorities": [
+            "observed"
+          ],
+          "must_be_exhaustive_for_negative": true,
+          "missing_result": "UNKNOWN"
+        },
+        {
+          "fact": "字段到权重结构的解释契约",
+          "accepted_authorities": [
+            "official",
+            "verified"
+          ],
+          "must_be_exhaustive_for_negative": false,
+          "missing_result": "UNKNOWN"
+        }
+      ]
+    },
+    {
+      "rule_id": "MXPF-ENV-001",
+      "title": "MetaX 软件栈版本组合",
+      "stage": "environment",
+      "category": "environment_compatibility",
+      "decision_category": "version_matrix",
+      "scope": [
+        "all"
+      ],
+      "input_fields": [
+        "environment.software_components.driver",
+        "environment.software_components.maca",
+        "environment.software_components.mcoplib",
+        "environment.software_components.vllm_metax",
+        "environment.software_components.pytorch",
+        "capability.constraints.software_components",
+        "capability.constraints.known_incompatibilities",
+        "capability.authority"
+      ],
+      "decision": {
+        "pass_when": "所有必需组件均成功探测，并满足可信的正向版本约束。",
+        "fail_when": "当前精确版本组合命中可信的已知不兼容条件，或违反必需的排他版本约束。",
+        "unknown_when": "任一关键版本无法探测、版本字符串不可比较、规则来源 provisional 或矩阵没有覆盖该组合。"
+      },
+      "remediation": [
+        "收集并核对驱动、MACA、mcoplib、vLLM-MetaX、PyTorch 的精确版本。",
+        "按官方兼容矩阵整体升级或回退，避免只替换单个组件。",
+        "变更后重新运行预检，旧报告应标为 STALE。"
+      ],
+      "data_source_requirements": [
+        {
+          "fact": "当前软件栈精确版本",
+          "accepted_authorities": [
+            "observed"
+          ],
+          "must_be_exhaustive_for_negative": true,
+          "missing_result": "UNKNOWN"
+        },
+        {
+          "fact": "版本兼容矩阵或已知不兼容组合",
+          "accepted_authorities": [
+            "official",
+            "verified"
+          ],
+          "must_be_exhaustive_for_negative": false,
+          "missing_result": "UNKNOWN"
+        }
+      ]
+    },
+    {
+      "rule_id": "MXPF-KERNEL-001",
+      "title": "所需 MetaX kernel 可用性",
+      "stage": "environment",
+      "category": "kernel_availability",
+      "decision_category": "runtime_inventory",
+      "scope": [
+        "gptq",
+        "awq"
+      ],
+      "input_fields": [
+        "model.required_kernel_features",
+        "environment.kernel_inventory",
+        "capability.constraints.kernel_features",
+        "capability.authority"
+      ],
+      "decision": {
+        "pass_when": "在当前精确软件栈和设备上，成功的 kernel inventory/probe 证明所有必需 feature 存在。",
+        "fail_when": "完整且成功的 inventory/probe 确定性证明某个必需 kernel feature 缺失或不可加载。",
+        "unknown_when": "无法导出所需 feature、manifest authority 无可审计来源或已过期、probe 未运行/失败、inventory 无 producer/不完整，required_features 未与当前模型对齐，或只有 provisional 声明。"
+      },
+      "remediation": [
+        "确认 mcoplib 与当前模型量化 profile 匹配。",
+        "安装包含所需 kernel 的受支持软件栈版本。",
+        "若 probe 本身失败，先修复设备/驱动环境再重新检查。"
+      ],
+      "data_source_requirements": [
+        {
+          "fact": "模型所需 kernel feature 集合",
+          "accepted_authorities": [
+            "official",
+            "verified"
+          ],
+          "must_be_exhaustive_for_negative": true,
+          "missing_result": "UNKNOWN"
+        },
+        {
+          "fact": "当前环境实际 kernel inventory/probe",
+          "accepted_authorities": [
+            "observed"
+          ],
+          "must_be_exhaustive_for_negative": true,
+          "missing_result": "UNKNOWN"
+        }
+      ]
+    },
+    {
+      "rule_id": "MXPF-RESOURCE-001",
+      "title": "最小运行显存容量",
+      "stage": "environment",
+      "category": "resource_capacity",
+      "decision_category": "resource_estimate",
+      "scope": [
+        "all"
+      ],
+      "input_fields": [
+        "model.files",
+        "model.config_summary",
+        "request.options",
+        "environment.gpu_devices",
+        "resource_estimator.version",
+        "resource_estimator.lower_bound_gib",
+        "resource_estimator.required_with_headroom_gib"
+      ],
+      "decision": {
+        "pass_when": "版本化估算器拥有全部输入，且带项目规定余量的需求不超过成功探测到的可用设备容量；此 PASS 只代表资源预检，不替代 runtime。",
+        "fail_when": "可信保守下界已经严格大于目标设备的物理/可分配容量，不可能完成最小验证。",
+        "unknown_when": "模型规模、KV/cache/workspace、设备容量、并行策略或估算器依据任一缺失；仅凭权重文件大小不得 PASS。"
+      },
+      "remediation": [
+        "减少 max model length、并发或 KV cache 配置后重新估算。",
+        "确认是否需要多卡并行以及设备选择。",
+        "选择更小模型或其他已支持量化版本；本工具不执行模型转换。"
+      ],
+      "data_source_requirements": [
+        {
+          "fact": "当前设备物理与可分配显存",
+          "accepted_authorities": [
+            "observed"
+          ],
+          "must_be_exhaustive_for_negative": true,
+          "missing_result": "UNKNOWN"
+        },
+        {
+          "fact": "版本化显存下界估算公式与运行配置",
+          "accepted_authorities": [
+            "verified",
+            "official"
+          ],
+          "must_be_exhaustive_for_negative": true,
+          "missing_result": "UNKNOWN"
+        }
+      ]
+    }
+  ]
+}

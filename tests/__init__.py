@@ -1,0 +1,2 @@
+"""CPU-first test suite."""
+

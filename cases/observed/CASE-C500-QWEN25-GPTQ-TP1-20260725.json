@@ -1,0 +1,152 @@
+{
+  "$schema": "../../schemas/regression-case.schema.json",
+  "schema_version": "1.0.0",
+  "case_id": "CASE-C500-QWEN25-GPTQ-TP1-20260725",
+  "title": "Qwen2.5 0.5B GPTQ Int4 completes C500 minimal inference at TP1",
+  "description": "The pinned Qwen GPTQ checkpoint completed initialization, weight loading, prefill, and decode on one 64 GiB MetaX C500 device.",
+  "kind": "known_good",
+  "authority": "observed",
+  "provenance": {
+    "source_type": "project_test",
+    "reference": "evidence-bundle:gpu-qwen2.5-0.5b-gptq-int4-tp1-20260725",
+    "captured_at": "2026-07-25T13:10:32.822004Z",
+    "owner": null,
+    "confidentiality": "internal",
+    "sanitization_notes": [
+      "Removed the remote host, user, process identifiers, absolute paths, prompts, and generated text.",
+      "Retained the pinned Hugging Face identity, evidence digests, software versions, structure fingerprint, and runtime phase result."
+    ]
+  },
+  "model": {
+    "source_kind": "huggingface",
+    "locator": "Qwen/Qwen2.5-0.5B-Instruct-GPTQ-Int4",
+    "revision": "c34a4a91629f09f73a285f32dbd26106b033c654",
+    "structure_fingerprint": {
+      "algorithm": "sha256",
+      "value": "3862ceefdff03e869e0a7694aa599968073c2f6e5507a46a672b252aab281319"
+    },
+    "fixture": null,
+    "metadata_overrides": {
+      "architecture": "Qwen2ForCausalLM",
+      "quantization_method": "gptq",
+      "bits": 4,
+      "group_size": 128,
+      "packing_layout": null,
+      "scale_dtype": null,
+      "compute_dtype": null,
+      "zero_point_mode": "symmetric",
+      "desc_act": false
+    }
+  },
+  "environment": {
+    "fixture": null,
+    "gpu_models": ["MetaX C500"],
+    "minimum_device_count": 1,
+    "minimum_memory_gib": 64,
+    "software_versions": {
+      "driver": "3.8.30",
+      "huggingface_hub": "0.36.2",
+      "maca": "3.5.3.20",
+      "mcoplib": "0.4.2+maca3.5.3.20.torch2.8",
+      "python": "3.10.10",
+      "safetensors": "0.7.0",
+      "torch": "2.8.0+metax3.5.3.9",
+      "transformers": "4.57.6",
+      "vllm": "0.17.0",
+      "vllm_metax": "0.17.0+gd10261.d20260409.maca3.5.3.20.torch2.8"
+    },
+    "fingerprint": {
+      "algorithm": "sha256",
+      "value": "ce4182f7f9a776c1dbc64dbf0bff3d7e2ad72b3c853ec39b2af53e0c0cd25127"
+    }
+  },
+  "capability": {
+    "capability_id": "metax-c500-provisional",
+    "manifest": "data/capabilities/c500-provisional.json",
+    "digest": {
+      "algorithm": "sha256",
+      "value": "5cee786e17f25448fa794bbc93e455daf15b1012c9bee891e20f6dad6a510cc0"
+    },
+    "minimum_authority": "provisional"
+  },
+  "execution": {
+    "mode": "full",
+    "requires_gpu": true,
+    "required_device_count": 1,
+    "network_required": false,
+    "timeout_seconds": 1800,
+    "arguments": [
+      "vllm-metax",
+      "doctor",
+      "<PINNED_MODEL_SNAPSHOT>",
+      "--probe-hardware",
+      "--run-runtime",
+      "--tensor-parallel-size",
+      "1",
+      "--max-model-len",
+      "256"
+    ],
+    "environment_variables": {
+      "METAX_PREFLIGHT_ENABLE_GPU": "1"
+    }
+  },
+  "expected": {
+    "final_status": "PASS",
+    "stage_statuses": {
+      "static_model": "PASS",
+      "environment": "UNKNOWN",
+      "capability_match": "UNKNOWN",
+      "runtime": "PASS"
+    },
+    "required_findings": [
+      {"rule_id": "MXPF-016-RUNTIME", "status": "PASS"}
+    ],
+    "forbidden_rule_ids": [],
+    "runtime_error_category": null,
+    "rationale": "The exact pinned checkpoint and captured software/hardware environment completed init, load, prefill, and decode at tensor parallel size 1."
+  },
+  "metrics": ["false_block_rate", "report_validity"],
+  "artifacts": [
+    {
+      "artifact_id": "gptq-tp1-evidence-manifest",
+      "path": "gpu-qwen2.5-0.5b-gptq-int4-tp1-20260725/manifest.json",
+      "digest": {
+        "algorithm": "sha256",
+        "value": "5673e95d4503f5003fd3b5920a532aabe26108cf564b183a22ba1c8f74acfc1c"
+      },
+      "required": true,
+      "description": "Manifest for the externally retained, sanitized-source evidence bundle."
+    },
+    {
+      "artifact_id": "gptq-tp1-report",
+      "path": "gpu-qwen2.5-0.5b-gptq-int4-tp1-20260725/report.json",
+      "digest": {
+        "algorithm": "sha256",
+        "value": "1febed459e0ebd54c460beb49811a49cf3f187ff803732f40758b0518e25fac2"
+      },
+      "required": true,
+      "description": "Schema-valid report whose decision and runtime stage are PASS."
+    },
+    {
+      "artifact_id": "gptq-tp1-runtime-result",
+      "path": "gpu-qwen2.5-0.5b-gptq-int4-tp1-20260725/runtime/runtime-result.json",
+      "digest": {
+        "algorithm": "sha256",
+        "value": "550471dac30532658de2dc82da4386fae44475a780b6453b617cf604faaf4fce"
+      },
+      "required": true,
+      "description": "Minimal runtime result recording prefill_and_decode completion."
+    }
+  ],
+  "tags": ["c500", "gptq", "known-good", "qwen2.5", "runtime-pass", "tp1"],
+  "extensions": {
+    "observation": {
+      "report_id": "20260725T130910Z-2f84ba1f64",
+      "report_status": "PASS",
+      "runtime_status": "PASS",
+      "last_completed_phase": "prefill_and_decode",
+      "tensor_parallel_size": 1,
+      "max_model_len": 256
+    }
+  }
+}

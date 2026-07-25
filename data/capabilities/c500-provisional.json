@@ -1,0 +1,67 @@
+{
+  "$schema": "../../schemas/capability.schema.json",
+  "schema_version": "1.0.0",
+  "capability_id": "metax-c500-provisional",
+  "display_name": "MetaX C500 provisional capability placeholder",
+  "authority": "provisional",
+  "authority_details": {
+    "issuer": "MetaX Model Preflight project",
+    "statement": "This file is a schema-valid placeholder, not an official MetaX, mcoplib, or kernel capability declaration. Unconfirmed fields are null and must produce UNKNOWN rather than PASS or FAIL.",
+    "contact": null,
+    "signature": null
+  },
+  "target": {
+    "vendor": "MetaX",
+    "product_family": "C500",
+    "gpu_models": [
+      "C500"
+    ],
+    "device_memory_gib": null,
+    "device_count": null,
+    "device_topologies": null
+  },
+  "constraints": {
+    "coverage": {
+      "model_architectures": "unknown",
+      "quantization_algorithms": "unknown",
+      "bits": "unknown",
+      "group_sizes": "unknown",
+      "packing_layouts": "unknown",
+      "scale_dtypes": "unknown",
+      "compute_dtypes": "unknown",
+      "zero_point_modes": "unknown",
+      "quantization_profiles": "unknown",
+      "software_components": "unknown",
+      "kernel_features": "unknown",
+      "known_incompatibilities": "unknown"
+    },
+    "model_architectures": null,
+    "quantization_algorithms": null,
+    "bits": null,
+    "group_sizes": null,
+    "packing_layouts": null,
+    "scale_dtypes": null,
+    "compute_dtypes": null,
+    "zero_point_modes": null,
+    "quantization_profiles": null,
+    "software_components": null,
+    "kernel_features": null,
+    "known_incompatibilities": null,
+    "resource_limits": null
+  },
+  "sources": [],
+  "lifecycle": {
+    "created_at": "2026-07-25T00:00:00Z",
+    "updated_at": "2026-07-25T00:00:00Z",
+    "valid_from": null,
+    "expires_at": null,
+    "supersedes": null
+  },
+  "notes": [
+    "Null means unknown or not declared; it does not mean unsupported.",
+    "An empty array would mean an explicitly declared empty set and therefore requires an authoritative source.",
+    "Do not infer a Cartesian product from top-level constraint lists. Supported combinations belong in quantization_profiles.",
+    "Replace or supersede this file only after capability facts have traceable source_ids."
+  ],
+  "extensions": {}
+}

@@ -1,0 +1,14 @@
+# Constraints owned by MetaX Model Preflight when installed in an official MetaX runtime.
+#
+# Intentionally absent:
+#   torch, vllm, vllm-metax, triton, mcoplib, MACA and driver packages.
+# Those components must come from a reviewed MetaX base image and must not be replaced by
+# public-index packages during preflight installation.
+#
+# This file is not a complete environment lock. The evidence report records the actual
+# runtime package and hardware versions used by each validation.
+
+huggingface-hub>=0.23,<2
+jsonschema>=4.22,<5
+numpy>=1.24,<3
+safetensors>=0.4,<1

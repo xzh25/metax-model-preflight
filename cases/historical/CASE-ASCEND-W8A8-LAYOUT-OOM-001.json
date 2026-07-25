@@ -1,0 +1,85 @@
+{
+  "$schema": "../../schemas/regression-case.schema.json",
+  "schema_version": "1.0.0",
+  "case_id": "CASE-ASCEND-W8A8-LAYOUT-OOM-001",
+  "title": "Ascend W8A8 layout lacks vLLM quantization declaration and OOMs",
+  "description": "An INT8 MoE export contained weight_scale and weight_offset tensors but no vLLM quantization_config, so it was treated as unquantized and exhausted memory.",
+  "kind": "historical_failure",
+  "authority": "observed",
+  "provenance": {
+    "source_type": "deployment_log",
+    "reference": "plans_and_execution/execution062220.md#eco-tech-qwen36-35b-a3b-w8a8",
+    "captured_at": "2026-06-22T00:00:00Z",
+    "owner": null,
+    "confidentiality": "internal",
+    "sanitization_notes": [
+      "Removed cache sizes, local paths, and download history.",
+      "Kept only model-format facts and the terminal exception category."
+    ]
+  },
+  "model": {
+    "source_kind": "huggingface",
+    "locator": "Eco-Tech/Qwen3.6-35B-A3B-w8a8",
+    "revision": null,
+    "structure_fingerprint": null,
+    "fixture": null,
+    "metadata_overrides": {
+      "architecture": "qwen3_5_moe",
+      "source_format": "ascend-msmodelslim",
+      "quantization_config_present": false,
+      "expert_weight_dtype": "INT8",
+      "quant_tensor_markers": ["weight_scale", "weight_offset"]
+    }
+  },
+  "environment": {
+    "fixture": null,
+    "gpu_models": ["MetaX C500"],
+    "minimum_device_count": 1,
+    "minimum_memory_gib": 64,
+    "software_versions": {
+      "maca": "3.5.3.20",
+      "vllm": "0.23.0"
+    },
+    "fingerprint": null
+  },
+  "capability": {
+    "capability_id": null,
+    "manifest": null,
+    "digest": null,
+    "minimum_authority": "observed"
+  },
+  "execution": {
+    "mode": "full",
+    "requires_gpu": true,
+    "required_device_count": 1,
+    "network_required": false,
+    "timeout_seconds": 1800,
+    "arguments": ["vllm-metax", "doctor", "<MODEL>", "--probe-hardware", "--run-runtime"],
+    "environment_variables": {}
+  },
+  "expected": {
+    "final_status": "FAIL",
+    "stage_statuses": {
+      "static_model": "FAIL",
+      "environment": "PASS",
+      "capability_match": "UNKNOWN",
+      "runtime": "FAIL"
+    },
+    "required_findings": [
+      {"rule_id": "MXPF-016-RUNTIME", "status": "FAIL"}
+    ],
+    "forbidden_rule_ids": [],
+    "runtime_error_category": "out_of_memory",
+    "rationale": "Static preflight should flag the declaration/layout mismatch before the confirmed unquantized loading path reaches OOM."
+  },
+  "metrics": ["failure_recall", "runtime_classification"],
+  "artifacts": [],
+  "tags": ["ascend-layout", "c500", "config-mismatch", "oom", "w8a8"],
+  "extensions": {
+    "classifier": {
+      "input": "torch.OutOfMemoryError: CUDA out of memory",
+      "expected_category": "OUT_OF_MEMORY",
+      "expected_status": "FAIL"
+    }
+  }
+}

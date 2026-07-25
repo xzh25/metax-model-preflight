@@ -1,0 +1,80 @@
+{
+  "$schema": "../../schemas/regression-case.schema.json",
+  "schema_version": "1.0.0",
+  "case_id": "CASE-KERNEL-SCALED-FP4-001",
+  "title": "Missing scaled FP4 custom-op schema blocks import",
+  "description": "A vLLM 0.23 import path reached fake registration before MetaX had declared the scaled_fp4_quant.out operator.",
+  "kind": "historical_failure",
+  "authority": "observed",
+  "provenance": {
+    "source_type": "deployment_log",
+    "reference": "plans_and_execution/remote_logs_070211/305_before_base_import_blocker.log",
+    "captured_at": "2026-07-02T12:48:28Z",
+    "owner": null,
+    "confidentiality": "internal",
+    "sanitization_notes": [
+      "Removed host, user, process IDs, absolute paths, and surrounding package output.",
+      "Retained only the confirmed exception signature."
+    ]
+  },
+  "model": {
+    "source_kind": "local",
+    "locator": "sanitized/models/qwen3-mtp",
+    "revision": null,
+    "structure_fingerprint": null,
+    "fixture": null,
+    "metadata_overrides": {}
+  },
+  "environment": {
+    "fixture": null,
+    "gpu_models": ["MetaX C500"],
+    "minimum_device_count": 1,
+    "minimum_memory_gib": 64,
+    "software_versions": {
+      "maca": "3.5.3.20",
+      "torch": "2.8.0+metax3.5.3.9",
+      "vllm": "0.23.0"
+    },
+    "fingerprint": null
+  },
+  "capability": {
+    "capability_id": null,
+    "manifest": null,
+    "digest": null,
+    "minimum_authority": "observed"
+  },
+  "execution": {
+    "mode": "full",
+    "requires_gpu": true,
+    "required_device_count": 1,
+    "network_required": false,
+    "timeout_seconds": 1800,
+    "arguments": ["vllm-metax", "doctor", "<MODEL>", "--probe-hardware", "--run-runtime"],
+    "environment_variables": {}
+  },
+  "expected": {
+    "final_status": "FAIL",
+    "stage_statuses": {
+      "static_model": "UNKNOWN",
+      "environment": "PASS",
+      "capability_match": "UNKNOWN",
+      "runtime": "FAIL"
+    },
+    "required_findings": [
+      {"rule_id": "MXPF-016-RUNTIME", "status": "FAIL"}
+    ],
+    "forbidden_rule_ids": [],
+    "runtime_error_category": "kernel_missing",
+    "rationale": "The operator absence is deterministic for the captured software stack and prevents runtime initialization."
+  },
+  "metrics": ["failure_recall", "runtime_classification"],
+  "artifacts": [],
+  "tags": ["c500", "custom-op", "kernel-missing", "mtp", "vllm-0.23"],
+  "extensions": {
+    "classifier": {
+      "input": "RuntimeError: operator _C::scaled_fp4_quant.out does not exist",
+      "expected_category": "KERNEL_MISSING",
+      "expected_status": "FAIL"
+    }
+  }
+}

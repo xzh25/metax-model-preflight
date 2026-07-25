@@ -1,0 +1,589 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:metax:model-preflight:schema:regression-case:1.0.0",
+  "title": "MetaX Model Preflight Regression Case",
+  "description": "A reproducible, provenance-aware regression case for historical failures, known-good deployments, synthetic fixtures, or edge cases.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "$schema",
+    "schema_version",
+    "case_id",
+    "title",
+    "description",
+    "kind",
+    "authority",
+    "provenance",
+    "model",
+    "environment",
+    "capability",
+    "execution",
+    "expected",
+    "metrics",
+    "artifacts",
+    "tags",
+    "extensions"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "minLength": 1
+    },
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "case_id": {
+      "type": "string",
+      "pattern": "^CASE-[A-Z0-9][A-Z0-9-]{2,63}$"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "historical_failure",
+        "known_good",
+        "synthetic",
+        "edge_case"
+      ]
+    },
+    "authority": {
+      "type": "string",
+      "enum": [
+        "verified",
+        "observed",
+        "provisional"
+      ]
+    },
+    "provenance": {
+      "$ref": "#/$defs/provenance"
+    },
+    "model": {
+      "$ref": "#/$defs/model"
+    },
+    "environment": {
+      "$ref": "#/$defs/environment"
+    },
+    "capability": {
+      "$ref": "#/$defs/capability"
+    },
+    "execution": {
+      "$ref": "#/$defs/execution"
+    },
+    "expected": {
+      "$ref": "#/$defs/expected"
+    },
+    "metrics": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": [
+          "failure_recall",
+          "false_block_rate",
+          "runtime_classification",
+          "report_validity",
+          "none"
+        ]
+      }
+    },
+    "artifacts": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/artifact"
+      }
+    },
+    "tags": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9._-]*$"
+      }
+    },
+    "extensions": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+      },
+      "additionalProperties": true
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "historical_failure"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "expected": {
+            "properties": {
+              "final_status": {
+                "const": "FAIL"
+              }
+            }
+          },
+          "metrics": {
+            "contains": {
+              "const": "failure_recall"
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "known_good"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "expected": {
+            "properties": {
+              "final_status": {
+                "const": "PASS"
+              }
+            }
+          },
+          "metrics": {
+            "contains": {
+              "const": "false_block_rate"
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "status": {
+      "type": "string",
+      "enum": [
+        "PASS",
+        "FAIL",
+        "UNKNOWN"
+      ]
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_type",
+        "reference",
+        "captured_at",
+        "owner",
+        "confidentiality",
+        "sanitization_notes"
+      ],
+      "properties": {
+        "source_type": {
+          "type": "string",
+          "enum": [
+            "support_ticket",
+            "deployment_log",
+            "vendor_test",
+            "project_test",
+            "synthetic_fixture"
+          ]
+        },
+        "reference": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "A sanitized ticket, document, or artifact reference."
+        },
+        "captured_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "owner": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "confidentiality": {
+          "type": "string",
+          "enum": [
+            "public",
+            "internal",
+            "restricted"
+          ]
+        },
+        "sanitization_notes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "model": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_kind",
+        "locator",
+        "revision",
+        "structure_fingerprint",
+        "fixture",
+        "metadata_overrides"
+      ],
+      "properties": {
+        "source_kind": {
+          "type": "string",
+          "enum": [
+            "local",
+            "huggingface",
+            "fixture"
+          ]
+        },
+        "locator": {
+          "type": "string",
+          "minLength": 1
+        },
+        "revision": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "structure_fingerprint": {
+          "$ref": "#/$defs/nullableDigest"
+        },
+        "fixture": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "metadata_overrides": {
+          "type": "object",
+          "additionalProperties": true
+        }
+      }
+    },
+    "environment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fixture",
+        "gpu_models",
+        "minimum_device_count",
+        "minimum_memory_gib",
+        "software_versions",
+        "fingerprint"
+      ],
+      "properties": {
+        "fixture": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "gpu_models": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/stringSet"
+            }
+          ]
+        },
+        "minimum_device_count": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "minimum_memory_gib": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          ]
+        },
+        "software_versions": {
+          "type": "object",
+          "additionalProperties": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "fingerprint": {
+          "$ref": "#/$defs/nullableDigest"
+        }
+      }
+    },
+    "capability": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "capability_id",
+        "manifest",
+        "digest",
+        "minimum_authority"
+      ],
+      "properties": {
+        "capability_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "manifest": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "digest": {
+          "$ref": "#/$defs/nullableDigest"
+        },
+        "minimum_authority": {
+          "type": "string",
+          "enum": [
+            "official",
+            "verified",
+            "observed",
+            "provisional"
+          ]
+        }
+      }
+    },
+    "execution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mode",
+        "requires_gpu",
+        "required_device_count",
+        "network_required",
+        "timeout_seconds",
+        "arguments",
+        "environment_variables"
+      ],
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": [
+            "full",
+            "static-only"
+          ]
+        },
+        "requires_gpu": {
+          "type": "boolean"
+        },
+        "required_device_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "network_required": {
+          "type": "boolean"
+        },
+        "timeout_seconds": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "arguments": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "environment_variables": {
+          "type": "object",
+          "description": "Non-secret variable names and sanitized values only.",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "expected": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "final_status",
+        "stage_statuses",
+        "required_findings",
+        "forbidden_rule_ids",
+        "runtime_error_category",
+        "rationale"
+      ],
+      "properties": {
+        "final_status": {
+          "$ref": "#/$defs/status"
+        },
+        "stage_statuses": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "static_model": {
+              "$ref": "#/$defs/status"
+            },
+            "environment": {
+              "$ref": "#/$defs/status"
+            },
+            "capability_match": {
+              "$ref": "#/$defs/status"
+            },
+            "runtime": {
+              "$ref": "#/$defs/status"
+            }
+          }
+        },
+        "required_findings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/expectedFinding"
+          }
+        },
+        "forbidden_rule_ids": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^MXPF-(?:[A-Z]+-[0-9]{3}|(?:000|016)-[A-Z0-9-]+)$"
+          }
+        },
+        "runtime_error_category": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "configuration_error",
+            "kernel_missing",
+            "weight_layout_mismatch",
+            "out_of_memory",
+            "runtime_error",
+            null
+          ]
+        },
+        "rationale": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "expectedFinding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rule_id",
+        "status"
+      ],
+      "properties": {
+        "rule_id": {
+          "type": "string",
+          "pattern": "^MXPF-(?:[A-Z]+-[0-9]{3}|(?:000|016)-[A-Z0-9-]+)$"
+        },
+        "status": {
+          "$ref": "#/$defs/status"
+        }
+      }
+    },
+    "artifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "artifact_id",
+        "path",
+        "digest",
+        "required",
+        "description"
+      ],
+      "properties": {
+        "artifact_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{2,127}$"
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "digest": {
+          "$ref": "#/$defs/nullableDigest"
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "digest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "algorithm",
+        "value"
+      ],
+      "properties": {
+        "algorithm": {
+          "type": "string",
+          "enum": [
+            "sha256",
+            "blake3"
+          ]
+        },
+        "value": {
+          "type": "string",
+          "pattern": "^[A-Fa-f0-9]{64}$"
+        }
+      }
+    },
+    "nullableDigest": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/digest"
+        }
+      ]
+    },
+    "stringSet": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  }
+}

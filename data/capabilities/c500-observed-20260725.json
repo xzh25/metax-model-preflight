@@ -1,0 +1,240 @@
+{
+  "$schema": "../../schemas/capability.schema.json",
+  "schema_version": "1.0.0",
+  "capability_id": "metax-c500-observed-20260725",
+  "display_name": "MetaX C500 exact Qwen2.5 GPTQ/AWQ TP1 runtime observations (2026-07-25)",
+  "authority": "observed",
+  "authority_details": {
+    "issuer": "MetaX Model Preflight project",
+    "statement": "This manifest records two exact project runtime observations. It is not an official MetaX, mcoplib, vLLM-MetaX, or kernel support declaration and must not be generalized beyond the pinned model revisions, captured software stack, one 64 GiB C500 device, and tensor parallel size 1.",
+    "contact": null,
+    "signature": null
+  },
+  "target": {
+    "vendor": "MetaX",
+    "product_family": "C500",
+    "gpu_models": ["MetaX C500"],
+    "device_memory_gib": 64,
+    "device_count": 1,
+    "device_topologies": null
+  },
+  "constraints": {
+    "coverage": {
+      "model_architectures": "partial",
+      "quantization_algorithms": "partial",
+      "bits": "partial",
+      "group_sizes": "partial",
+      "packing_layouts": "unknown",
+      "scale_dtypes": "unknown",
+      "compute_dtypes": "unknown",
+      "zero_point_modes": "partial",
+      "quantization_profiles": "partial",
+      "software_components": "partial",
+      "kernel_features": "unknown",
+      "known_incompatibilities": "unknown"
+    },
+    "model_architectures": ["Qwen2ForCausalLM"],
+    "quantization_algorithms": ["gptq", "awq"],
+    "bits": [4],
+    "group_sizes": [128],
+    "packing_layouts": null,
+    "scale_dtypes": null,
+    "compute_dtypes": null,
+    "zero_point_modes": ["symmetric", "enabled"],
+    "quantization_profiles": [
+      {
+        "profile_id": "qwen25-05b-gptq-int4-group128-tp1-observed",
+        "quantization_algorithm": "gptq",
+        "model_architectures": ["Qwen2ForCausalLM"],
+        "bits": [4],
+        "group_sizes": [128],
+        "packing_layouts": null,
+        "scale_dtypes": null,
+        "compute_dtypes": null,
+        "zero_point_modes": ["symmetric"],
+        "parameters": {
+          "desc_act": [false],
+          "max_model_len": 256,
+          "model_repository": "Qwen/Qwen2.5-0.5B-Instruct-GPTQ-Int4",
+          "model_revision": "c34a4a91629f09f73a285f32dbd26106b033c654",
+          "report_id": "20260725T130910Z-2f84ba1f64",
+          "runtime_status": "PASS",
+          "structure_fingerprint": {
+            "algorithm": "sha256",
+            "value": "3862ceefdff03e869e0a7694aa599968073c2f6e5507a46a672b252aab281319"
+          },
+          "tensor_parallel_sizes": [1]
+        },
+        "source_ids": ["observed-qwen25-gptq-tp1-20260725"]
+      },
+      {
+        "profile_id": "qwen25-05b-awq-int4-group128-tp1-observed",
+        "quantization_algorithm": "awq",
+        "model_architectures": ["Qwen2ForCausalLM"],
+        "bits": [4],
+        "group_sizes": [128],
+        "packing_layouts": null,
+        "scale_dtypes": null,
+        "compute_dtypes": null,
+        "zero_point_modes": ["enabled"],
+        "parameters": {
+          "max_model_len": 256,
+          "model_repository": "Qwen/Qwen2.5-0.5B-Instruct-AWQ",
+          "model_revision": "db09cd27ead7fee40cdee309693cf83601b9c899",
+          "report_id": "20260725T131050Z-a3a7860430",
+          "runtime_status": "PASS",
+          "structure_fingerprint": {
+            "algorithm": "sha256",
+            "value": "3f94d5fb2bddad7029fe6c2c0f024f9efc155dab0a78e7d7d4d0c90379d10990"
+          },
+          "tensor_parallel_sizes": [1]
+        },
+        "source_ids": ["observed-qwen25-awq-tp1-20260725"]
+      }
+    ],
+    "software_components": [
+      {
+        "name": "driver",
+        "version_spec": "==3.8.30",
+        "state": "supported",
+        "source_ids": [
+          "observed-qwen25-gptq-tp1-20260725",
+          "observed-qwen25-awq-tp1-20260725"
+        ]
+      },
+      {
+        "name": "huggingface_hub",
+        "version_spec": "==0.36.2",
+        "state": "supported",
+        "source_ids": [
+          "observed-qwen25-gptq-tp1-20260725",
+          "observed-qwen25-awq-tp1-20260725"
+        ]
+      },
+      {
+        "name": "maca",
+        "version_spec": "==3.5.3.20",
+        "state": "supported",
+        "source_ids": [
+          "observed-qwen25-gptq-tp1-20260725",
+          "observed-qwen25-awq-tp1-20260725"
+        ]
+      },
+      {
+        "name": "mcoplib",
+        "version_spec": "==0.4.2+maca3.5.3.20.torch2.8",
+        "state": "supported",
+        "source_ids": [
+          "observed-qwen25-gptq-tp1-20260725",
+          "observed-qwen25-awq-tp1-20260725"
+        ]
+      },
+      {
+        "name": "python",
+        "version_spec": "==3.10.10",
+        "state": "supported",
+        "source_ids": [
+          "observed-qwen25-gptq-tp1-20260725",
+          "observed-qwen25-awq-tp1-20260725"
+        ]
+      },
+      {
+        "name": "safetensors",
+        "version_spec": "==0.7.0",
+        "state": "supported",
+        "source_ids": [
+          "observed-qwen25-gptq-tp1-20260725",
+          "observed-qwen25-awq-tp1-20260725"
+        ]
+      },
+      {
+        "name": "torch",
+        "version_spec": "==2.8.0+metax3.5.3.9",
+        "state": "supported",
+        "source_ids": [
+          "observed-qwen25-gptq-tp1-20260725",
+          "observed-qwen25-awq-tp1-20260725"
+        ]
+      },
+      {
+        "name": "transformers",
+        "version_spec": "==4.57.6",
+        "state": "supported",
+        "source_ids": [
+          "observed-qwen25-gptq-tp1-20260725",
+          "observed-qwen25-awq-tp1-20260725"
+        ]
+      },
+      {
+        "name": "vllm",
+        "version_spec": "==0.17.0",
+        "state": "supported",
+        "source_ids": [
+          "observed-qwen25-gptq-tp1-20260725",
+          "observed-qwen25-awq-tp1-20260725"
+        ]
+      },
+      {
+        "name": "vllm_metax",
+        "version_spec": "==0.17.0+gd10261.d20260409.maca3.5.3.20.torch2.8",
+        "state": "supported",
+        "source_ids": [
+          "observed-qwen25-gptq-tp1-20260725",
+          "observed-qwen25-awq-tp1-20260725"
+        ]
+      }
+    ],
+    "kernel_features": null,
+    "known_incompatibilities": null,
+    "resource_limits": null
+  },
+  "sources": [
+    {
+      "source_id": "observed-qwen25-gptq-tp1-20260725",
+      "kind": "runtime_observation",
+      "title": "Observed Qwen2.5 0.5B GPTQ Int4 TP1 C500 runtime PASS",
+      "uri": "../../cases/observed/CASE-C500-QWEN25-GPTQ-TP1-20260725.json",
+      "digest": {
+        "algorithm": "sha256",
+        "value": "9ed75d4bc23e40cd7cfe23dd6c55c807928513694c91a67c57d2c36da209be86"
+      },
+      "retrieved_at": "2026-07-25T13:10:32.822004Z",
+      "notes": "Exact pinned checkpoint and captured environment only; the case records the evidence-bundle manifest digest."
+    },
+    {
+      "source_id": "observed-qwen25-awq-tp1-20260725",
+      "kind": "runtime_observation",
+      "title": "Observed Qwen2.5 0.5B AWQ TP1 C500 runtime PASS",
+      "uri": "../../cases/observed/CASE-C500-QWEN25-AWQ-TP1-20260725.json",
+      "digest": {
+        "algorithm": "sha256",
+        "value": "b97e654510f12410b3e191200da7e47a47f198d7ca258d865ab17b8972fd51bb"
+      },
+      "retrieved_at": "2026-07-25T13:11:45.407337Z",
+      "notes": "Exact pinned checkpoint and captured environment only; the case records the evidence-bundle manifest digest."
+    }
+  ],
+  "lifecycle": {
+    "created_at": "2026-07-25T13:12:00Z",
+    "updated_at": "2026-07-25T13:12:00Z",
+    "valid_from": "2026-07-25T13:10:32.822004Z",
+    "expires_at": null,
+    "supersedes": null
+  },
+  "notes": [
+    "Authority is observed, not official or verified; this manifest cannot independently establish a hard PASS or FAIL.",
+    "Only the two pinned Qwen revisions, their captured structure fingerprints, TP1, max_model_len 256, one 64 GiB C500 device, and the exact software versions are evidenced.",
+    "TP greater than 1, other model revisions, other architectures, other bit widths or group sizes, and other software versions remain UNKNOWN.",
+    "Packing layout, scale dtype, and compute dtype were not established by the evidence and intentionally remain null.",
+    "Partial and unknown coverage means absence from this manifest must never be interpreted as unsupported."
+  ],
+  "extensions": {
+    "metax_model_preflight.observation_scope": {
+      "bundle_date": "2026-07-25",
+      "max_model_len": 256,
+      "runtime_phase": "prefill_and_decode",
+      "tensor_parallel_sizes": [1]
+    },
+    "metax_model_preflight.version_specifier_convention": "Exact versions use the == prefix and are compared as captured strings."
+  }
+}

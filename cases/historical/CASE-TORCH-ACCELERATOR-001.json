@@ -1,0 +1,80 @@
+{
+  "$schema": "../../schemas/regression-case.schema.json",
+  "schema_version": "1.0.0",
+  "case_id": "CASE-TORCH-ACCELERATOR-001",
+  "title": "Missing torch.accelerator empty_cache compatibility helper",
+  "description": "A spawned EngineCore worker reached a torch.accelerator API that was absent from the captured MetaX torch compatibility surface.",
+  "kind": "historical_failure",
+  "authority": "observed",
+  "provenance": {
+    "source_type": "deployment_log",
+    "reference": "plans_and_execution/execution062220.md#5-fix-before-evidence",
+    "captured_at": "2026-06-22T00:00:00Z",
+    "owner": null,
+    "confidentiality": "internal",
+    "sanitization_notes": [
+      "Removed model output, process details, and absolute paths.",
+      "Kept the public Python API name and exception text."
+    ]
+  },
+  "model": {
+    "source_kind": "local",
+    "locator": "sanitized/models/qwen3.5-9b",
+    "revision": null,
+    "structure_fingerprint": null,
+    "fixture": null,
+    "metadata_overrides": {"quantization_family": null}
+  },
+  "environment": {
+    "fixture": null,
+    "gpu_models": ["MetaX C500"],
+    "minimum_device_count": 1,
+    "minimum_memory_gib": 64,
+    "software_versions": {
+      "maca": "3.5.3.20",
+      "torch": "2.8.0+metax3.5.3.9",
+      "vllm": "0.23.0"
+    },
+    "fingerprint": null
+  },
+  "capability": {
+    "capability_id": null,
+    "manifest": null,
+    "digest": null,
+    "minimum_authority": "observed"
+  },
+  "execution": {
+    "mode": "full",
+    "requires_gpu": true,
+    "required_device_count": 1,
+    "network_required": false,
+    "timeout_seconds": 1800,
+    "arguments": ["vllm-metax", "doctor", "<MODEL>", "--probe-hardware", "--run-runtime"],
+    "environment_variables": {}
+  },
+  "expected": {
+    "final_status": "FAIL",
+    "stage_statuses": {
+      "static_model": "UNKNOWN",
+      "environment": "PASS",
+      "capability_match": "UNKNOWN",
+      "runtime": "UNKNOWN"
+    },
+    "required_findings": [
+      {"rule_id": "MXPF-016-RUNTIME", "status": "UNKNOWN"}
+    ],
+    "forbidden_rule_ids": [],
+    "runtime_error_category": "runtime_error",
+    "rationale": "The historical deployment stopped, but the generic classifier intentionally remains UNKNOWN until an API-compatibility category is defined."
+  },
+  "metrics": ["failure_recall", "runtime_classification"],
+  "artifacts": [],
+  "tags": ["api-compatibility", "c500", "torch-accelerator", "vllm-0.23"],
+  "extensions": {
+    "classifier": {
+      "input": "AttributeError: module 'torch.accelerator' has no attribute 'empty_cache'",
+      "expected_category": "UNCLASSIFIED_RUNTIME",
+      "expected_status": "UNKNOWN"
+    }
+  }
+}

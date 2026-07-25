@@ -1,0 +1,83 @@
+{
+  "$schema": "../../schemas/regression-case.schema.json",
+  "schema_version": "1.0.0",
+  "case_id": "CASE-MOE-DISABLE-INPLACE-001",
+  "title": "FusedMoEConfig API drift removes disable_inplace",
+  "description": "The GPTQ MoE WNA16 path assumed a config attribute that was absent in the captured vLLM version and failed during the dummy run.",
+  "kind": "historical_failure",
+  "authority": "observed",
+  "provenance": {
+    "source_type": "deployment_log",
+    "reference": "plans_and_execution/execution062220.md#discover-and-fix-disable-inplace",
+    "captured_at": "2026-06-22T00:00:00Z",
+    "owner": null,
+    "confidentiality": "internal",
+    "sanitization_notes": [
+      "Removed stack frames, model output, and remote paths.",
+      "Kept the public config type, missing field, and exception text."
+    ]
+  },
+  "model": {
+    "source_kind": "huggingface",
+    "locator": "potter001/gptq-Qwen3.6-35B-A3B-4bit-group",
+    "revision": null,
+    "structure_fingerprint": null,
+    "fixture": null,
+    "metadata_overrides": {
+      "architecture": "qwen3_5_moe",
+      "quantization_method": "gptq",
+      "kernel_path": "moe_wna16"
+    }
+  },
+  "environment": {
+    "fixture": null,
+    "gpu_models": ["MetaX C500"],
+    "minimum_device_count": 1,
+    "minimum_memory_gib": 64,
+    "software_versions": {
+      "maca": "3.5.3.20",
+      "vllm": "0.23.0"
+    },
+    "fingerprint": null
+  },
+  "capability": {
+    "capability_id": null,
+    "manifest": null,
+    "digest": null,
+    "minimum_authority": "observed"
+  },
+  "execution": {
+    "mode": "full",
+    "requires_gpu": true,
+    "required_device_count": 1,
+    "network_required": false,
+    "timeout_seconds": 1800,
+    "arguments": ["vllm-metax", "doctor", "<MODEL>", "--probe-hardware", "--run-runtime"],
+    "environment_variables": {}
+  },
+  "expected": {
+    "final_status": "FAIL",
+    "stage_statuses": {
+      "static_model": "UNKNOWN",
+      "environment": "PASS",
+      "capability_match": "UNKNOWN",
+      "runtime": "UNKNOWN"
+    },
+    "required_findings": [
+      {"rule_id": "MXPF-016-RUNTIME", "status": "UNKNOWN"}
+    ],
+    "forbidden_rule_ids": [],
+    "runtime_error_category": "runtime_error",
+    "rationale": "The captured API mismatch stopped execution, but an AttributeError alone is not specific enough for the generic classifier to hard-fail."
+  },
+  "metrics": ["failure_recall", "runtime_classification"],
+  "artifacts": [],
+  "tags": ["api-compatibility", "gptq", "moe-wna16", "vllm-0.23"],
+  "extensions": {
+    "classifier": {
+      "input": "AttributeError: 'FusedMoEConfig' object has no attribute 'disable_inplace'",
+      "expected_category": "UNCLASSIFIED_RUNTIME",
+      "expected_status": "UNKNOWN"
+    }
+  }
+}
