@@ -29,6 +29,11 @@ collector 成功时，适配层会交叉核验 torch、vLLM、vLLM-MetaX、drive
 - 两个来源都有值时必须一致，已有本地值不会被覆盖；
 - 来源不一致时记录 `MISMATCH`，现有 `MXPF-ENV-001` 保持 `UNKNOWN`。
 
+`vllm-metax` 的包元数据可能在 release 与 Git SHA 后继续附加 MACA、PyTorch 构建标签，
+而官方 collector 把同一 Git SHA 写在括号中。该字段在 release 与 Git SHA 同时一致时
+记为 `MATCH`；MACA 与 PyTorch 版本仍由各自字段独立核验。release 或 Git SHA 不同仍为
+`MISMATCH`。
+
 公开报告的 `environment.software_components` 会增加一个 `vllm_collect_env` 观测组件。
 其 `source` 包含执行状态及 stdout/可执行文件摘要。该组件的 probe 状态仅说明环境材料
 是否成功取得，不参与把最终结论提升为兼容 `PASS`。
