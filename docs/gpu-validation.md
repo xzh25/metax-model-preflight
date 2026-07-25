@@ -1,13 +1,14 @@
 # C500 GPU 验证
 
-GPU 验证只在用户明确启动 MetaX C500、CPU 阶段已完成且官方运行环境可用后执行。本轮
-前期搭建阶段只准备该入口，不运行它。
+GPU 验证只在用户明确启动 MetaX C500、CPU 阶段已完成且官方运行环境可用后执行。
+2026-07-25 的首期实测结果见 [validation-results-20260725.md](validation-results-20260725.md)。
 
 ## 前置检查
 
 - CPU 工作流和静态模型检查已经完成；
 - 模型权重完整，revision、index 和 shard 已固定；
 - 使用 MetaX 官方或经确认的 MACA、torch、vLLM-MetaX、mcoplib 环境；
+- 若镜像 backend 依赖 `MACA_PATH`、`LD_LIBRARY_PATH` 等变量，先按镜像说明完整设置；
 - `mx-smi` 可用，设备数量与计划一致；
 - 模型路径位于远端本地磁盘，本轮不需要下载；
 - 有足够磁盘、内存和显存；

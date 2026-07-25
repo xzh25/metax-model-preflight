@@ -8,8 +8,8 @@
   "authority": "observed",
   "provenance": {
     "source_type": "project_test",
-    "reference": "evidence-bundle:gpu-qwen2.5-0.5b-awq-tp1-20260725",
-    "captured_at": "2026-07-25T13:11:45.407337Z",
+    "reference": "evidence-bundle:final-20260725/awq-tp1-final",
+    "captured_at": "2026-07-25T14:03:39.356828Z",
     "owner": null,
     "confidentiality": "internal",
     "sanitization_notes": [
@@ -74,7 +74,7 @@
     "requires_gpu": true,
     "required_device_count": 1,
     "network_required": false,
-    "timeout_seconds": 1800,
+    "timeout_seconds": 600,
     "arguments": [
       "vllm-metax",
       "doctor",
@@ -87,6 +87,7 @@
       "256"
     ],
     "environment_variables": {
+      "MACA_PATH": "/opt/maca",
       "METAX_PREFLIGHT_ENABLE_GPU": "1"
     }
   },
@@ -109,44 +110,51 @@
   "artifacts": [
     {
       "artifact_id": "awq-tp1-evidence-manifest",
-      "path": "gpu-qwen2.5-0.5b-awq-tp1-20260725/manifest.json",
+      "path": "final-20260725/awq-tp1-final/manifest.json",
       "digest": {
         "algorithm": "sha256",
-        "value": "6ac2b088509bbd9016c5b2cea75d9aebeedaccc2e600b0bf2f6f4f0893508d68"
+        "value": "9997559d2c8814d459768869b65e51716159060c4d4529884dba725d243cd7b9"
       },
       "required": true,
       "description": "Manifest for the externally retained, sanitized-source evidence bundle."
     },
     {
       "artifact_id": "awq-tp1-report",
-      "path": "gpu-qwen2.5-0.5b-awq-tp1-20260725/report.json",
+      "path": "final-20260725/awq-tp1-final/report.json",
       "digest": {
         "algorithm": "sha256",
-        "value": "4e7c45cbd8463841e83df0c107b5bd83deae933e4afbd90a770fb22c0c3cb69c"
+        "value": "f17785bc19b6fb6d09d8dee1015f177d3352c94fef87eb3589bf2325bfa6c8a7"
       },
       "required": true,
       "description": "Schema-valid report whose decision and runtime stage are PASS."
     },
     {
       "artifact_id": "awq-tp1-runtime-result",
-      "path": "gpu-qwen2.5-0.5b-awq-tp1-20260725/runtime/runtime-result.json",
+      "path": "final-20260725/awq-tp1-final/runtime/runtime-result.json",
       "digest": {
         "algorithm": "sha256",
-        "value": "6f409d696bdcb694eb9afe7600c9eedba4675b3a4e39ed806fe72db4ba09f4cc"
+        "value": "9f9b981ec31967ab2dc88880740d526dc790caa278a2eb7a4c9cefb790e8f4f5"
       },
       "required": true,
-      "description": "Minimal runtime result recording prefill_and_decode completion."
+      "description": "Runtime result proving four PASS phases, two generated tokens, worker cleanup, and clean process exit."
     }
   ],
   "tags": ["awq", "c500", "known-good", "qwen2.5", "runtime-pass", "tp1"],
   "extensions": {
     "observation": {
-      "report_id": "20260725T131050Z-a3a7860430",
+      "report_id": "20260725T140246Z-e2157b4570",
       "report_status": "PASS",
       "runtime_status": "PASS",
-      "last_completed_phase": "prefill_and_decode",
+      "last_completed_phase": "cleanup",
       "tensor_parallel_size": 1,
-      "max_model_len": 256
+      "max_model_len": 256,
+      "build_revision": "fdb53d25196c558cb59cc5bc244919819388ab87",
+      "runtime_phases": {
+        "initialization": "PASS",
+        "weight_load": "PASS",
+        "prefill": "PASS",
+        "decode": "PASS"
+      }
     }
   }
 }

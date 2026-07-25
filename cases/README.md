@@ -29,8 +29,8 @@ software/hardware environment, and runtime parameters in the case.
 
 | Case | Exact observation | Report |
 | --- | --- | --- |
-| `CASE-C500-QWEN25-GPTQ-TP1-20260725` | Qwen2.5 0.5B GPTQ Int4, group 128, C500 64 GiB, TP1 | `20260725T130910Z-2f84ba1f64` |
-| `CASE-C500-QWEN25-AWQ-TP1-20260725` | Qwen2.5 0.5B AWQ, 4 bit, group 128, C500 64 GiB, TP1 | `20260725T131050Z-a3a7860430` |
+| `CASE-C500-QWEN25-GPTQ-TP1-20260725` | Qwen2.5 0.5B GPTQ Int4, group 128, C500 64 GiB, TP1 | `20260725T140140Z-5aa15842db` |
+| `CASE-C500-QWEN25-AWQ-TP1-20260725` | Qwen2.5 0.5B AWQ, 4 bit, group 128, C500 64 GiB, TP1 | `20260725T140246Z-e2157b4570` |
 
 The complete evidence bundles remain outside version control. Each observed
 case records the evidence-manifest, report, and runtime-result SHA-256 values,

@@ -57,7 +57,7 @@
           "max_model_len": 256,
           "model_repository": "Qwen/Qwen2.5-0.5B-Instruct-GPTQ-Int4",
           "model_revision": "c34a4a91629f09f73a285f32dbd26106b033c654",
-          "report_id": "20260725T130910Z-2f84ba1f64",
+          "report_id": "20260725T140140Z-5aa15842db",
           "runtime_status": "PASS",
           "structure_fingerprint": {
             "algorithm": "sha256",
@@ -81,7 +81,7 @@
           "max_model_len": 256,
           "model_repository": "Qwen/Qwen2.5-0.5B-Instruct-AWQ",
           "model_revision": "db09cd27ead7fee40cdee309693cf83601b9c899",
-          "report_id": "20260725T131050Z-a3a7860430",
+          "report_id": "20260725T140246Z-e2157b4570",
           "runtime_status": "PASS",
           "structure_fingerprint": {
             "algorithm": "sha256",
@@ -196,9 +196,9 @@
       "uri": "../../cases/observed/CASE-C500-QWEN25-GPTQ-TP1-20260725.json",
       "digest": {
         "algorithm": "sha256",
-        "value": "9ed75d4bc23e40cd7cfe23dd6c55c807928513694c91a67c57d2c36da209be86"
+        "value": "ba3e51c4f9a3bccbf4bab3427c9a3487ba2af37019f668b2dcd90c2788985a5a"
       },
-      "retrieved_at": "2026-07-25T13:10:32.822004Z",
+      "retrieved_at": "2026-07-25T14:02:33.305579Z",
       "notes": "Exact pinned checkpoint and captured environment only; the case records the evidence-bundle manifest digest."
     },
     {
@@ -208,16 +208,16 @@
       "uri": "../../cases/observed/CASE-C500-QWEN25-AWQ-TP1-20260725.json",
       "digest": {
         "algorithm": "sha256",
-        "value": "b97e654510f12410b3e191200da7e47a47f198d7ca258d865ab17b8972fd51bb"
+        "value": "83056afd153baecf5a7db66094e90b149545385e9288591c57f7f4f063217eb3"
       },
-      "retrieved_at": "2026-07-25T13:11:45.407337Z",
+      "retrieved_at": "2026-07-25T14:03:39.356828Z",
       "notes": "Exact pinned checkpoint and captured environment only; the case records the evidence-bundle manifest digest."
     }
   ],
   "lifecycle": {
     "created_at": "2026-07-25T13:12:00Z",
-    "updated_at": "2026-07-25T13:12:00Z",
-    "valid_from": "2026-07-25T13:10:32.822004Z",
+    "updated_at": "2026-07-25T14:03:39.356828Z",
+    "valid_from": "2026-07-25T14:02:33.305579Z",
     "expires_at": null,
     "supersedes": null
   },

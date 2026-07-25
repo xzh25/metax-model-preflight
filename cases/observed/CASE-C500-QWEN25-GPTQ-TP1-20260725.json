@@ -8,8 +8,8 @@
   "authority": "observed",
   "provenance": {
     "source_type": "project_test",
-    "reference": "evidence-bundle:gpu-qwen2.5-0.5b-gptq-int4-tp1-20260725",
-    "captured_at": "2026-07-25T13:10:32.822004Z",
+    "reference": "evidence-bundle:final-20260725/gptq-tp1-final",
+    "captured_at": "2026-07-25T14:02:33.305579Z",
     "owner": null,
     "confidentiality": "internal",
     "sanitization_notes": [
@@ -74,7 +74,7 @@
     "requires_gpu": true,
     "required_device_count": 1,
     "network_required": false,
-    "timeout_seconds": 1800,
+    "timeout_seconds": 600,
     "arguments": [
       "vllm-metax",
       "doctor",
@@ -87,6 +87,7 @@
       "256"
     ],
     "environment_variables": {
+      "MACA_PATH": "/opt/maca",
       "METAX_PREFLIGHT_ENABLE_GPU": "1"
     }
   },
@@ -109,44 +110,51 @@
   "artifacts": [
     {
       "artifact_id": "gptq-tp1-evidence-manifest",
-      "path": "gpu-qwen2.5-0.5b-gptq-int4-tp1-20260725/manifest.json",
+      "path": "final-20260725/gptq-tp1-final/manifest.json",
       "digest": {
         "algorithm": "sha256",
-        "value": "5673e95d4503f5003fd3b5920a532aabe26108cf564b183a22ba1c8f74acfc1c"
+        "value": "341c6e702e3c25bbc2c9560a2dc50244bf1e0485ce6c4987bbce9eb16c561fbd"
       },
       "required": true,
       "description": "Manifest for the externally retained, sanitized-source evidence bundle."
     },
     {
       "artifact_id": "gptq-tp1-report",
-      "path": "gpu-qwen2.5-0.5b-gptq-int4-tp1-20260725/report.json",
+      "path": "final-20260725/gptq-tp1-final/report.json",
       "digest": {
         "algorithm": "sha256",
-        "value": "1febed459e0ebd54c460beb49811a49cf3f187ff803732f40758b0518e25fac2"
+        "value": "193a7672eaa28ca0fb39a46f15f33a2a11b9d3e323ae6cefbb9aebd87d56fae3"
       },
       "required": true,
       "description": "Schema-valid report whose decision and runtime stage are PASS."
     },
     {
       "artifact_id": "gptq-tp1-runtime-result",
-      "path": "gpu-qwen2.5-0.5b-gptq-int4-tp1-20260725/runtime/runtime-result.json",
+      "path": "final-20260725/gptq-tp1-final/runtime/runtime-result.json",
       "digest": {
         "algorithm": "sha256",
-        "value": "550471dac30532658de2dc82da4386fae44475a780b6453b617cf604faaf4fce"
+        "value": "b172e2d5a1d5fc59799b12a389bfaea24ff15848bc7c9150c9744454ae4309f4"
       },
       "required": true,
-      "description": "Minimal runtime result recording prefill_and_decode completion."
+      "description": "Runtime result proving four PASS phases, two generated tokens, worker cleanup, and clean process exit."
     }
   ],
   "tags": ["c500", "gptq", "known-good", "qwen2.5", "runtime-pass", "tp1"],
   "extensions": {
     "observation": {
-      "report_id": "20260725T130910Z-2f84ba1f64",
+      "report_id": "20260725T140140Z-5aa15842db",
       "report_status": "PASS",
       "runtime_status": "PASS",
-      "last_completed_phase": "prefill_and_decode",
+      "last_completed_phase": "cleanup",
       "tensor_parallel_size": 1,
-      "max_model_len": 256
+      "max_model_len": 256,
+      "build_revision": "fdb53d25196c558cb59cc5bc244919819388ab87",
+      "runtime_phases": {
+        "initialization": "PASS",
+        "weight_load": "PASS",
+        "prefill": "PASS",
+        "decode": "PASS"
+      }
     }
   }
 }
