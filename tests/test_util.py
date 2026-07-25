@@ -24,7 +24,18 @@ def test_redact_removes_common_credentials_and_inline_hf_tokens() -> None:
         "database_password": "password",
         "authorization_header": "Bearer secret",
         "cookie_value": "session=secret",
-        "message": "use hf_abcdefghijklmnopqrstuvwxyz012345",
+        "message": (
+            "use "
+            + "hf_"
+            + "abcdefghijklmnopqrstuvwxyz012345"
+            + " then "
+            + "ghp_"
+            + "abcdefghijklmnopqrstuvwxyz012345"
+            + " and "
+            + "AKIA"
+            + "ABCDEFGHIJKLMNOP"
+            + " password=visible"
+        ),
     }
 
     assert redact(value) == {
@@ -34,7 +45,10 @@ def test_redact_removes_common_credentials_and_inline_hf_tokens() -> None:
         "database_password": "<redacted>",
         "authorization_header": "<redacted>",
         "cookie_value": "<redacted>",
-        "message": "use <redacted-hf-token>",
+        "message": (
+            "use <redacted-hf-token> then <redacted-github-token> "
+            "and <redacted-aws-access-key> password=<redacted>"
+        ),
     }
 
 

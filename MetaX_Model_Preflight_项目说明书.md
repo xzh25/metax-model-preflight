@@ -8,7 +8,7 @@
 ## 1. 项目名称
 
 **MetaX Model Preflight**  
-命令行入口：`vllm-metax doctor`
+命令行入口：`metax-model-preflight doctor`
 
 ## 2. 项目背景
 
@@ -23,10 +23,10 @@
 
 ## 3. 项目目标
 
-输入一个本地模型目录或 Hugging Face 模型引用，判断其是否适合在当前 MetaX C500
-环境中运行，并输出：
+输入一个本地模型目录或 Hugging Face 模型引用，在已有证据范围内检查其是否存在
+MetaX C500 部署阻断，并输出：
 
-1. 是否可部署：`PASS / FAIL / UNKNOWN`；
+1. 分层检查状态与证据边界；
 2. 失败原因及修复建议；
 3. 当前模型与环境的量化能力匹配结果及证据等级；
 4. 可复现的验证证据包。
@@ -36,7 +36,7 @@
 核心使用方式：
 
 ```bash
-vllm-metax doctor <model>
+metax-model-preflight doctor <model>
 ```
 
 ## 4. 建设范围
@@ -110,7 +110,7 @@ MetaX kernel 能力匹配
    ↓
 C500 最小运行验证
    ↓
-PASS / FAIL / UNKNOWN + 证据报告
+分层状态、限定决策 + 证据报告
 ```
 
 建议由 vLLM-MetaX 或 mcoplib 提供机器可读的能力描述，包括：
@@ -130,7 +130,7 @@ coverage 不完整或未覆盖当前组合时，结果保持 `UNKNOWN`。
 
 原规划首期周期建议 **3 周**，交付：
 
-1. `vllm-metax doctor` 命令行工具；
+1. `metax-model-preflight doctor` 命令行工具；
 2. GPTQ、AWQ 两类量化模型检查；
 3. MetaX 环境和版本检查；
 4. C500 最小加载及推理验证；

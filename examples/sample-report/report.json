@@ -1,0 +1,936 @@
+{
+  "$schema": "urn:metax:model-preflight:schema:report:1.0.0",
+  "assessment": {
+    "capability_match": "UNDECLARED",
+    "environment_match": "UNKNOWN",
+    "runtime_default_path": "NOT_RUN",
+    "runtime_smoke_eager": "NOT_RUN",
+    "static_model": "PASS"
+  },
+  "capability": {
+    "authority": null,
+    "capability_id": null,
+    "digest": {
+      "algorithm": "sha256",
+      "value": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+    },
+    "match_status": "UNKNOWN",
+    "matched_profile_ids": [],
+    "notes": [],
+    "schema_version": null,
+    "snapshot_artifact": null
+  },
+  "decision": {
+    "decisive_finding_ids": [
+      "finding:008",
+      "finding:009",
+      "finding:010",
+      "finding:011",
+      "finding:012",
+      "finding:013",
+      "finding:014",
+      "finding:015",
+      "finding:016",
+      "finding:017",
+      "finding:018",
+      "finding:019",
+      "finding:020",
+      "finding:021",
+      "finding:022"
+    ],
+    "deployable": null,
+    "final_decision": "UNKNOWN",
+    "reason_code": "decision.insufficient_evidence",
+    "status": "UNKNOWN",
+    "summary": "no deterministic failure found, but required C500 evidence is incomplete"
+  },
+  "environment": {
+    "gpu_devices": [],
+    "hardware_fingerprint": {
+      "algorithm": "sha256",
+      "value": "cf659b748e2193192a03712d16d6fd95e3e2aa836c928747db3ff45dd6a0363d"
+    },
+    "host_id": "sha256:1d5651c500d0091967ef4c5d2f039ab8ce40a4cd45e0b9e7162c063fd5f0c59e",
+    "probe_status": "UNKNOWN",
+    "software_components": [
+      {
+        "evidence_refs": [],
+        "name": "huggingface_hub",
+        "probe_status": "PASS",
+        "source": "python-package-metadata",
+        "version": "1.24.0"
+      },
+      {
+        "evidence_refs": [],
+        "name": "mcoplib",
+        "probe_status": "UNKNOWN",
+        "source": "python-package-metadata",
+        "version": null
+      },
+      {
+        "evidence_refs": [],
+        "name": "safetensors",
+        "probe_status": "PASS",
+        "source": "python-package-metadata",
+        "version": "0.8.0"
+      },
+      {
+        "evidence_refs": [],
+        "name": "torch",
+        "probe_status": "UNKNOWN",
+        "source": "python-package-metadata",
+        "version": null
+      },
+      {
+        "evidence_refs": [],
+        "name": "transformers",
+        "probe_status": "UNKNOWN",
+        "source": "python-package-metadata",
+        "version": null
+      },
+      {
+        "evidence_refs": [],
+        "name": "vllm",
+        "probe_status": "UNKNOWN",
+        "source": "python-package-metadata",
+        "version": null
+      },
+      {
+        "evidence_refs": [],
+        "name": "vllm_metax",
+        "probe_status": "UNKNOWN",
+        "source": "python-package-metadata",
+        "version": null
+      },
+      {
+        "evidence_refs": [],
+        "name": "driver",
+        "probe_status": "UNKNOWN",
+        "source": "mx-smi",
+        "version": null
+      },
+      {
+        "evidence_refs": [],
+        "name": "maca",
+        "probe_status": "UNKNOWN",
+        "source": null,
+        "version": null
+      },
+      {
+        "evidence_refs": [],
+        "name": "python",
+        "probe_status": "PASS",
+        "source": "python-runtime",
+        "version": "3.13.5"
+      }
+    ],
+    "software_fingerprint": {
+      "algorithm": "sha256",
+      "value": "39a8df1a0cacafac60836591bcf3a3bcac1b14e2f985c384bfa33a62653260e2"
+    }
+  },
+  "evidence": {
+    "artifacts": [
+      {
+        "artifact_id": "artifact:report-json",
+        "digest": null,
+        "media_type": "application/json",
+        "path": "report.json",
+        "redacted": true,
+        "size_bytes": null
+      },
+      {
+        "artifact_id": "artifact:report-text",
+        "digest": null,
+        "media_type": "text/plain",
+        "path": "report.txt",
+        "redacted": true,
+        "size_bytes": null
+      },
+      {
+        "artifact_id": "artifact:tensor-manifest",
+        "digest": null,
+        "media_type": "application/x-ndjson",
+        "path": "tensor-manifest.jsonl",
+        "redacted": false,
+        "size_bytes": null
+      },
+      {
+        "artifact_id": "artifact:bundle-manifest",
+        "digest": null,
+        "media_type": "application/json",
+        "path": "manifest.json",
+        "redacted": false,
+        "size_bytes": null
+      }
+    ],
+    "bundle_format": "metax-preflight-evidence/1",
+    "redactions": [
+      "credential-like keys are replaced with <redacted>",
+      "Hugging Face access-token patterns are replaced with <redacted-hf-token>",
+      "host_id is one-way hashed in the public environment section"
+    ],
+    "reproduction": {
+      "command": [
+        "metax-model-preflight",
+        "doctor",
+        "synthetic-model",
+        "--tensor-parallel-size",
+        "1",
+        "--max-model-len",
+        "256",
+        "--runtime-timeout",
+        "1800"
+      ],
+      "gpu_required": false,
+      "network_required": false,
+      "notes": [
+        "Use a fresh output directory for every reproduction.",
+        "Runtime was not requested; this runtime path is NOT_RUN."
+      ]
+    }
+  },
+  "extensions": {
+    "rule_id_aliases": {
+      "MXPF-CAPABILITY-AUTHORITY": "MXPF-000-CAPABILITY"
+    },
+    "sample": {
+      "fixture": "synthetic-model (generated, not committed)",
+      "kind": "cpu-static-synthetic",
+      "model_weights_in_bundle": false,
+      "runtime_executed": false
+    }
+  },
+  "findings": [
+    {
+      "category": "model_metadata",
+      "details": {
+        "internal_stage": "resolution",
+        "legacy_rule_id": "MXPF-000-RESOLUTION"
+      },
+      "evidence_refs": [],
+      "finding_id": "finding:001",
+      "inputs": {
+        "repository": null,
+        "requested": "synthetic-model",
+        "requested_revision": null,
+        "resolved_revision": null,
+        "root": "synthetic-model",
+        "source_kind": "local",
+        "used_local_cache": false
+      },
+      "message": "model reference resolved",
+      "remediation": null,
+      "rule_id": "MXPF-000-RESOLUTION",
+      "severity": "info",
+      "source_ids": [],
+      "status": "PASS"
+    },
+    {
+      "category": "structure_integrity",
+      "details": {
+        "internal_stage": "model",
+        "legacy_rule_id": "MXPF-WEIGHT-003"
+      },
+      "evidence_refs": [
+        "artifact:tensor-manifest"
+      ],
+      "finding_id": "finding:002",
+      "inputs": {
+        "architecture": "Qwen2ForCausalLM"
+      },
+      "message": "config.json is present and readable",
+      "remediation": null,
+      "rule_id": "MXPF-WEIGHT-003",
+      "severity": "info",
+      "source_ids": [],
+      "status": "PASS"
+    },
+    {
+      "category": "structure_integrity",
+      "details": {
+        "internal_stage": "model",
+        "legacy_rule_id": "MXPF-WEIGHT-003"
+      },
+      "evidence_refs": [
+        "artifact:tensor-manifest"
+      ],
+      "finding_id": "finding:003",
+      "inputs": {
+        "shard_count": 1,
+        "total_bytes": 4560
+      },
+      "message": "found 1 safetensors shard(s)",
+      "remediation": null,
+      "rule_id": "MXPF-WEIGHT-003",
+      "severity": "info",
+      "source_ids": [],
+      "status": "PASS"
+    },
+    {
+      "category": "structure_integrity",
+      "details": {
+        "internal_stage": "model",
+        "legacy_rule_id": "MXPF-WEIGHT-003"
+      },
+      "evidence_refs": [
+        "artifact:tensor-manifest"
+      ],
+      "finding_id": "finding:004",
+      "inputs": {
+        "indexed_tensor_count": null,
+        "scanned_tensor_count": 3
+      },
+      "message": "safetensors shard metadata is internally consistent",
+      "remediation": null,
+      "rule_id": "MXPF-WEIGHT-003",
+      "severity": "info",
+      "source_ids": [],
+      "status": "PASS"
+    },
+    {
+      "category": "structure_integrity",
+      "details": {
+        "internal_stage": "model",
+        "legacy_rule_id": "MXPF-WEIGHT-003"
+      },
+      "evidence_refs": [
+        "artifact:tensor-manifest"
+      ],
+      "finding_id": "finding:005",
+      "inputs": {
+        "bits": 4,
+        "group_size": 128
+      },
+      "message": "required bits and group_size fields are declared",
+      "remediation": null,
+      "rule_id": "MXPF-WEIGHT-003",
+      "severity": "info",
+      "source_ids": [],
+      "status": "PASS"
+    },
+    {
+      "category": "structure_integrity",
+      "details": {
+        "internal_stage": "model",
+        "legacy_rule_id": "MXPF-WEIGHT-001"
+      },
+      "evidence_refs": [
+        "artifact:tensor-manifest"
+      ],
+      "finding_id": "finding:006",
+      "inputs": {
+        "quant_tensor_counts": {
+          "qweight": 1,
+          "qzeros": 1,
+          "scales": 1
+        }
+      },
+      "message": "GPTQ tensor name and set checks passed",
+      "remediation": null,
+      "rule_id": "MXPF-WEIGHT-001",
+      "severity": "info",
+      "source_ids": [],
+      "status": "PASS"
+    },
+    {
+      "category": "structure_integrity",
+      "details": {
+        "internal_stage": "model",
+        "legacy_rule_id": "MXPF-WEIGHT-002"
+      },
+      "evidence_refs": [
+        "artifact:tensor-manifest"
+      ],
+      "finding_id": "finding:007",
+      "inputs": {
+        "bits": 4,
+        "format_invariant": "auto-gptq-dense",
+        "group_size": 128,
+        "target_tp_partition": {
+          "applicable_vllm_versions": "stable 0.17.x",
+          "architecture": "Qwen2ForCausalLM",
+          "contract_id": "vllm-0.17-gptq-input-group-partition",
+          "contract_source": "vLLM 0.17 GPTQLinearMethod.create_weights: input_size_per_partition % group_size == 0",
+          "model_type": "qwen2",
+          "observed_vllm_version": null,
+          "reason": "TP1 does not partition row-parallel input features",
+          "row_parallel_layout": "model.layers.N.self_attn.o_proj and model.layers.N.mlp.down_proj",
+          "status": "NOT_APPLICABLE",
+          "tensor_parallel_size": 1
+        },
+        "tensor_group_count": 1,
+        "validated_tensor_group_count": 1
+      },
+      "message": "GPTQ packed tensor shape consistency checks passed",
+      "remediation": null,
+      "rule_id": "MXPF-WEIGHT-002",
+      "severity": "info",
+      "source_ids": [],
+      "status": "PASS"
+    },
+    {
+      "category": "capability_match",
+      "details": {
+        "internal_stage": "capability",
+        "legacy_rule_id": "MXPF-CAPABILITY-AUTHORITY"
+      },
+      "evidence_refs": [],
+      "finding_id": "finding:008",
+      "inputs": {},
+      "message": "no MetaX capability manifest was provided",
+      "remediation": "Obtain a machine-readable manifest from the kernel/mcoplib owner.",
+      "rule_id": "MXPF-000-CAPABILITY",
+      "severity": "warning",
+      "source_ids": [],
+      "status": "UNKNOWN"
+    },
+    {
+      "category": "capability_match",
+      "details": {
+        "internal_stage": "capability",
+        "legacy_rule_id": "MXPF-MODEL-001"
+      },
+      "evidence_refs": [],
+      "finding_id": "finding:009",
+      "inputs": {},
+      "message": "capability profile has no gptq entry",
+      "remediation": null,
+      "rule_id": "MXPF-MODEL-001",
+      "severity": "warning",
+      "source_ids": [],
+      "status": "UNKNOWN"
+    },
+    {
+      "category": "capability_match",
+      "details": {
+        "internal_stage": "capability",
+        "legacy_rule_id": "MXPF-MODEL-002"
+      },
+      "evidence_refs": [],
+      "finding_id": "finding:010",
+      "inputs": {
+        "actual": "Qwen2ForCausalLM",
+        "supported": null
+      },
+      "message": "model architecture support is not established",
+      "remediation": null,
+      "rule_id": "MXPF-MODEL-002",
+      "severity": "warning",
+      "source_ids": [],
+      "status": "UNKNOWN"
+    },
+    {
+      "category": "capability_match",
+      "details": {
+        "internal_stage": "capability",
+        "legacy_rule_id": "MXPF-QUANT-001"
+      },
+      "evidence_refs": [],
+      "finding_id": "finding:011",
+      "inputs": {
+        "actual": 4,
+        "supported": null
+      },
+      "message": "capability profile does not state supported bits",
+      "remediation": null,
+      "rule_id": "MXPF-QUANT-001",
+      "severity": "warning",
+      "source_ids": [],
+      "status": "UNKNOWN"
+    },
+    {
+      "category": "capability_match",
+      "details": {
+        "internal_stage": "capability",
+        "legacy_rule_id": "MXPF-QUANT-002"
+      },
+      "evidence_refs": [],
+      "finding_id": "finding:012",
+      "inputs": {
+        "actual": 128,
+        "supported": null
+      },
+      "message": "capability profile does not state supported group_size",
+      "remediation": null,
+      "rule_id": "MXPF-QUANT-002",
+      "severity": "warning",
+      "source_ids": [],
+      "status": "UNKNOWN"
+    },
+    {
+      "category": "capability_match",
+      "details": {
+        "internal_stage": "capability",
+        "legacy_rule_id": "MXPF-QUANT-003"
+      },
+      "evidence_refs": [],
+      "finding_id": "finding:013",
+      "inputs": {
+        "actual": "gptq",
+        "supported": null
+      },
+      "message": "capability profile does not state supported packing",
+      "remediation": null,
+      "rule_id": "MXPF-QUANT-003",
+      "severity": "warning",
+      "source_ids": [],
+      "status": "UNKNOWN"
+    },
+    {
+      "category": "capability_match",
+      "details": {
+        "internal_stage": "capability",
+        "legacy_rule_id": "MXPF-QUANT-004"
+      },
+      "evidence_refs": [],
+      "finding_id": "finding:014",
+      "inputs": {
+        "actual": "float16",
+        "supported": null
+      },
+      "message": "capability profile does not state supported scale_dtype",
+      "remediation": null,
+      "rule_id": "MXPF-QUANT-004",
+      "severity": "warning",
+      "source_ids": [],
+      "status": "UNKNOWN"
+    },
+    {
+      "category": "capability_match",
+      "details": {
+        "internal_stage": "capability",
+        "legacy_rule_id": "MXPF-QUANT-005"
+      },
+      "evidence_refs": [],
+      "finding_id": "finding:015",
+      "inputs": {},
+      "message": "model does not declare compute_dtype",
+      "remediation": "Add or recover compute_dtype in quantization_config.",
+      "rule_id": "MXPF-QUANT-005",
+      "severity": "warning",
+      "source_ids": [],
+      "status": "UNKNOWN"
+    },
+    {
+      "category": "capability_match",
+      "details": {
+        "internal_stage": "capability",
+        "legacy_rule_id": "MXPF-QUANT-006"
+      },
+      "evidence_refs": [],
+      "finding_id": "finding:016",
+      "inputs": {
+        "actual": "asymmetric",
+        "supported": null
+      },
+      "message": "capability profile does not state supported zero_point_mode",
+      "remediation": null,
+      "rule_id": "MXPF-QUANT-006",
+      "severity": "warning",
+      "source_ids": [],
+      "status": "UNKNOWN"
+    },
+    {
+      "category": "capability_match",
+      "details": {
+        "internal_stage": "capability",
+        "legacy_rule_id": "MXPF-QUANT-007"
+      },
+      "evidence_refs": [],
+      "finding_id": "finding:017",
+      "inputs": {
+        "actual": false,
+        "supported": null
+      },
+      "message": "capability profile does not state supported desc_act",
+      "remediation": null,
+      "rule_id": "MXPF-QUANT-007",
+      "severity": "warning",
+      "source_ids": [],
+      "status": "UNKNOWN"
+    },
+    {
+      "category": "environment_compatibility",
+      "details": {
+        "internal_stage": "environment",
+        "legacy_rule_id": "MXPF-ENV-001"
+      },
+      "evidence_refs": [],
+      "finding_id": "finding:018",
+      "inputs": {
+        "collector_mismatches": [],
+        "component_coverage": "unknown",
+        "component_failures": [],
+        "component_matches": [],
+        "component_mismatches": [],
+        "incompatibility_condition_language_supported": false,
+        "incompatibility_coverage": "unknown",
+        "incompatible_hits": [],
+        "missing": [
+          "torch",
+          "vllm",
+          "vllm_metax",
+          "mcoplib"
+        ],
+        "official_collector": null,
+        "unresolved_incompatibilities": [],
+        "versions": {
+          "huggingface_hub": "1.24.0",
+          "python": "3.13.5",
+          "safetensors": "0.8.0"
+        }
+      },
+      "message": "required MetaX runtime package versions are incomplete",
+      "remediation": "Run inside the intended vLLM-MetaX environment and provide a reviewed matrix.",
+      "rule_id": "MXPF-ENV-001",
+      "severity": "warning",
+      "source_ids": [],
+      "status": "UNKNOWN"
+    },
+    {
+      "category": "model_metadata",
+      "details": {
+        "internal_stage": "environment",
+        "legacy_rule_id": "MXPF-000-HARDWARE-TARGET"
+      },
+      "evidence_refs": [],
+      "finding_id": "finding:019",
+      "inputs": {
+        "driver_version": null,
+        "gpu_memory_total_mib": [],
+        "gpu_models": [],
+        "maca_version": null,
+        "probe_executed": false,
+        "target_gpu_models": null
+      },
+      "message": "GPU probe was deliberately not executed",
+      "remediation": null,
+      "rule_id": "MXPF-000-HARDWARE-TARGET",
+      "severity": "warning",
+      "source_ids": [],
+      "status": "UNKNOWN"
+    },
+    {
+      "category": "kernel_availability",
+      "details": {
+        "internal_stage": "environment",
+        "legacy_rule_id": "MXPF-KERNEL-001"
+      },
+      "evidence_refs": [],
+      "finding_id": "finding:020",
+      "inputs": {
+        "authority_assessment": {
+          "auditable_source_ids": [],
+          "authoritative": false,
+          "declared_authority": "unknown",
+          "issuer": null,
+          "lifecycle": {
+            "expires_at": null,
+            "reason": "capability lifecycle is missing",
+            "status": "invalid",
+            "valid_from": null
+          },
+          "reasons": [
+            "declared authority 'unknown' is not authoritative",
+            "authority_details.issuer is missing",
+            "authority_details.statement is missing",
+            "capability lifecycle is missing"
+          ],
+          "signature_present": false,
+          "statement": null
+        },
+        "declared_kernel_features": null,
+        "kernel_feature_coverage": "unknown",
+        "required_features": [],
+        "requirement_context": {},
+        "requirement_issues": [
+          "capability does not declare kernel_features"
+        ],
+        "runtime_inventory": null
+      },
+      "message": "kernel requirements lack effective official/verified authority",
+      "remediation": "Use a reviewed mcoplib/kernel inventory producer that reports the exact model-required feature set and per-feature states.",
+      "rule_id": "MXPF-KERNEL-001",
+      "severity": "warning",
+      "source_ids": [],
+      "status": "UNKNOWN"
+    },
+    {
+      "category": "resource_capacity",
+      "details": {
+        "internal_stage": "environment",
+        "legacy_rule_id": "MXPF-RESOURCE-001"
+      },
+      "evidence_refs": [],
+      "finding_id": "finding:021",
+      "inputs": {
+        "device_memory_gib": [],
+        "resource_limits": null,
+        "weight_files_gib": 4.246830940246582e-06
+      },
+      "message": "resource capacity cannot be proven from checkpoint size alone",
+      "remediation": "Use a versioned memory estimator and confirm capacity with minimal runtime.",
+      "rule_id": "MXPF-RESOURCE-001",
+      "severity": "warning",
+      "source_ids": [],
+      "status": "UNKNOWN"
+    },
+    {
+      "category": "runtime",
+      "details": {
+        "internal_stage": "runtime",
+        "legacy_rule_id": "MXPF-016-RUNTIME"
+      },
+      "evidence_refs": [],
+      "finding_id": "finding:022",
+      "inputs": {},
+      "message": "C500 minimal runtime validation was not requested",
+      "remediation": "After the GPU node is ready, use --probe-hardware --run-runtime.",
+      "rule_id": "MXPF-016-RUNTIME",
+      "severity": "warning",
+      "source_ids": [],
+      "status": "UNKNOWN"
+    }
+  ],
+  "generated_at": "2026-07-25T18:02:17.108891+00:00",
+  "model": {
+    "architecture": "Qwen2ForCausalLM",
+    "config_summary": {
+      "architectures": [
+        "Qwen2ForCausalLM"
+      ],
+      "config_present": true,
+      "hidden_size": null,
+      "intermediate_size": null,
+      "missing_shards": [],
+      "model_type": "qwen2",
+      "num_hidden_layers": null,
+      "scan_error_count": 0,
+      "tensor_summary": {
+        "dtype_counts": {
+          "F16": 1,
+          "I32": 2
+        },
+        "packed_element_count": 1096,
+        "quant_tensor_counts": {
+          "qweight": 1,
+          "qzeros": 1,
+          "scales": 1
+        },
+        "tensor_count": 3
+      },
+      "vocab_size": null,
+      "weight_index": {}
+    },
+    "files": [
+      {
+        "digest": {
+          "algorithm": "sha256",
+          "value": "1068838160888b23be766b0751ef1e9f33e30c9c7cf8efae589d4ac8921c3d5f"
+        },
+        "header_digest": null,
+        "path": "model.safetensors",
+        "size_bytes": 4560
+      }
+    ],
+    "inspection_status": "PASS",
+    "quantization": {
+      "algorithm": "gptq",
+      "bits": 4,
+      "compute_dtype": null,
+      "group_size": 128,
+      "packing_layout": "gptq",
+      "parameters": {
+        "desc_act": false,
+        "family": "gptq",
+        "raw": {
+          "bits": 4,
+          "checkpoint_format": "gptq",
+          "desc_act": false,
+          "group_size": 128,
+          "quant_method": "gptq",
+          "scale_dtype": "float16",
+          "zero_point": true
+        },
+        "symmetric": null
+      },
+      "scale_dtype": "float16",
+      "zero_point_mode": "enabled"
+    },
+    "resolved_revision": null,
+    "source": "synthetic-model",
+    "source_kind": "local",
+    "structure_fingerprint": {
+      "algorithm": "sha256",
+      "value": "e445da84d68095ffe128f63d7d51f02518fa7420716a144307119663b247cb9c"
+    }
+  },
+  "report_id": "20260725T180217Z-266c4ccb90",
+  "request": {
+    "mode": "static-only",
+    "model_input": "synthetic-model",
+    "options": {
+      "allow_download": false,
+      "max_model_len": 256,
+      "probe_hardware": false,
+      "run_runtime": false,
+      "runtime_timeout_seconds": 1800,
+      "tensor_parallel_size": 1
+    },
+    "requested_revision": null
+  },
+  "schema_version": "1.0.0",
+  "stages": {
+    "capability_match": {
+      "checks": [
+        {
+          "duration_ms": 0,
+          "evidence_refs": [],
+          "name": "capability",
+          "reason_code": "capability.incomplete",
+          "status": "UNKNOWN"
+        }
+      ],
+      "duration_ms": 0,
+      "finding_ids": [
+        "finding:008",
+        "finding:009",
+        "finding:010",
+        "finding:011",
+        "finding:012",
+        "finding:013",
+        "finding:014",
+        "finding:015",
+        "finding:016",
+        "finding:017"
+      ],
+      "finished_at": null,
+      "reason_code": "capability_match.incomplete",
+      "started_at": null,
+      "status": "UNKNOWN",
+      "summary": "MetaX capability matching completed"
+    },
+    "environment": {
+      "checks": [
+        {
+          "duration_ms": 2,
+          "evidence_refs": [],
+          "name": "environment",
+          "reason_code": "environment.incomplete",
+          "status": "UNKNOWN"
+        }
+      ],
+      "duration_ms": 2,
+      "finding_ids": [
+        "finding:018",
+        "finding:019",
+        "finding:020",
+        "finding:021"
+      ],
+      "finished_at": null,
+      "reason_code": "environment.incomplete",
+      "started_at": null,
+      "status": "UNKNOWN",
+      "summary": "environment facts collected without importing accelerator libraries"
+    },
+    "runtime": {
+      "checks": [
+        {
+          "duration_ms": 0,
+          "evidence_refs": [],
+          "name": "runtime",
+          "reason_code": "runtime.not_run",
+          "status": "UNKNOWN"
+        }
+      ],
+      "duration_ms": 0,
+      "finding_ids": [
+        "finding:022"
+      ],
+      "finished_at": null,
+      "reason_code": "runtime.not_run",
+      "started_at": null,
+      "status": "UNKNOWN",
+      "summary": "C500 minimal runtime validation was not requested"
+    },
+    "static_model": {
+      "checks": [
+        {
+          "duration_ms": 0,
+          "evidence_refs": [],
+          "name": "resolution",
+          "reason_code": "resolution.passed",
+          "status": "PASS"
+        },
+        {
+          "duration_ms": 54,
+          "evidence_refs": [
+            "artifact:tensor-manifest"
+          ],
+          "name": "model",
+          "reason_code": "model.passed",
+          "status": "PASS"
+        }
+      ],
+      "duration_ms": 54,
+      "finding_ids": [
+        "finding:001",
+        "finding:002",
+        "finding:003",
+        "finding:004",
+        "finding:005",
+        "finding:006",
+        "finding:007"
+      ],
+      "finished_at": null,
+      "reason_code": "static_model.passed",
+      "started_at": null,
+      "status": "PASS",
+      "summary": "model reference resolved; static model metadata checks completed"
+    }
+  },
+  "tool": {
+    "build_revision": null,
+    "name": "metax-model-preflight",
+    "ruleset_version": "2026.07.2",
+    "version": "0.1.0.dev0"
+  },
+  "validity": {
+    "assessed_at": "2026-07-25T18:02:17.108891+00:00",
+    "invalidated_by": [
+      "model",
+      "hardware",
+      "driver",
+      "maca",
+      "mcoplib",
+      "vllm_metax",
+      "pytorch",
+      "capability",
+      "ruleset",
+      "tool"
+    ],
+    "reason": "Evidence fingerprints were captured for this report.",
+    "staleness_inputs": {
+      "capability_digest": {
+        "algorithm": "sha256",
+        "value": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+      },
+      "hardware_fingerprint": {
+        "algorithm": "sha256",
+        "value": "cf659b748e2193192a03712d16d6fd95e3e2aa836c928747db3ff45dd6a0363d"
+      },
+      "model_fingerprint": {
+        "algorithm": "sha256",
+        "value": "3c4eb6c8116919386b6d8269e3e453efb37aad8b54fea503e41d70907fbd468b"
+      },
+      "ruleset_version": "2026.07.2",
+      "software_fingerprint": {
+        "algorithm": "sha256",
+        "value": "39a8df1a0cacafac60836591bcf3a3bcac1b14e2f985c384bfa33a62653260e2"
+      },
+      "tool_version": "0.1.0.dev0"
+    },
+    "status": "VALID"
+  }
+}

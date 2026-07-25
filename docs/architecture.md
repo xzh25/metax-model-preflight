@@ -3,7 +3,7 @@
 ## 设计目标
 
 MetaX Model Preflight 是部署前的薄检查层，不是推理框架。它把模型静态事实、MetaX
-环境事实、kernel 能力声明和最小运行结果组合成可审计的三态结论：
+环境事实、kernel 能力声明和最小运行结果组合成可审计的分层结论：
 
 ```text
 模型解析
@@ -14,7 +14,7 @@ MetaX Model Preflight 是部署前的薄检查层，不是推理框架。它把�
   ↓
 可选 C500 最小运行
   ↓
-PASS / FAIL / UNKNOWN + 证据包
+分层 assessment + final_decision + 证据包
 ```
 
 默认路径必须能在没有 MetaX GPU、vLLM 和 mcoplib 的 CPU 环境中运行。硬件探测和
@@ -22,29 +22,32 @@ runtime 验证属于显式选择的边界操作。
 
 ## 核心语义
 
-### 三态
+### 分层状态
 
-- `PASS`：当前精确模型与环境的部署证据已经闭环。通常需要可信 capability 正向证据和
-  完整 runtime；同一精确组合的完整 runtime 也可以直接证明该次最小运行，即使通用
-  capability 仍为 provisional。
-- `FAIL`：至少一个 required 阶段有明确的不兼容或损坏证据。
-- `UNKNOWN`：required 阶段未执行、能力未知、环境不可见，或现有证据不足。
+规则和内部阶段继续使用严格的 `PASS / FAIL / UNKNOWN`。公开 assessment 分别表达
+静态模型、环境匹配、能力匹配、eager smoke 和默认执行路径；最终只使用
+`BLOCKED / UNKNOWN / NO_KNOWN_BLOCKER / OBSERVED_RUNTIME_PASS`。
 
-聚合规则不能把“没有发现错误”解释为 `PASS`。特别是：
+聚合规则不能把“没有发现错误”解释为已可部署。特别是：
 
-- static-only 报告的 runtime 阶段为 `UNKNOWN`；
+- static-only 报告的公开 runtime 字段为 `NOT_RUN`；
 - 没有能力清单时 capability 阶段为 `UNKNOWN`；
-- provisional 能力材料不能独立产生兼容 `PASS` 或不兼容 `FAIL`；
+- provisional 能力材料不能独立产生 `SUPPORTED` 或 `UNSUPPORTED`；
 - 无法读取某项事实时，除非已经证明输入损坏，否则应保守地返回 `UNKNOWN`。
+
+完整定义见 [分层状态与最终判定语义](status-semantics.md)。
 
 ### 阶段
 
-报告固定表达四个面向用户的阶段：
+兼容层固定保留四个阶段：
 
 1. `static_model`：模型解析、config、index、shard 和 tensor metadata；
 2. `environment`：主机、软件栈及可选硬件探测；
 3. `capability_match`：模型事实与机器可读能力声明的匹配；
 4. `runtime`：显式解锁后的初始化、prefill 和 decode。
+
+公开 assessment 将 runtime 拆为 `runtime_smoke_eager` 与
+`runtime_default_path`，当前后者未执行时为 `NOT_RUN`。
 
 代码内部还可以使用 resolution、model、capability、environment、runtime、evidence 等
 更细的 stage，但报告适配层必须稳定映射到公开 schema。
@@ -112,15 +115,15 @@ runtime 适配器是可选依赖层。它应延迟导入 vLLM-MetaX，并依次�
 4. 一次 decode；
 5. 失败阶段、异常类型、耗时和资源信息。
 
-runtime 不负责下载模型、转换权重或修改系统环境。若适配器不存在或没有运行权限，
-结果为 `UNKNOWN`。
+runtime 不负责下载模型、转换权重或修改系统环境。未请求执行时公开状态为 `NOT_RUN`；
+已尝试但证据不完整或无法分类时为 `UNKNOWN`。
 
 ### CLI 与报告
 
 公开入口是：
 
 ```text
-vllm-metax doctor MODEL --output-dir DIR
+metax-model-preflight doctor MODEL --output-dir DIR
 ```
 
 CPU 默认不探 GPU。GPU 路径额外要求 `--probe-hardware --run-runtime`，本仓库脚本还要求

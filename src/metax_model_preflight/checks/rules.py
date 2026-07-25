@@ -7,6 +7,7 @@ manifests. Missing capability data is UNKNOWN, never an implicit rejection.
 from __future__ import annotations
 
 import fnmatch
+import re
 from collections.abc import Iterable
 from typing import Any
 
@@ -38,7 +39,12 @@ def _finding(
     )
 
 
-def model_findings(model: ModelInspection) -> list[Finding]:
+def model_findings(
+    model: ModelInspection,
+    *,
+    tensor_parallel_size: int = 1,
+    vllm_version: str | None = None,
+) -> list[Finding]:
     findings: list[Finding] = []
     if model.config_present:
         findings.append(
@@ -182,7 +188,13 @@ def model_findings(model: ModelInspection) -> list[Finding]:
             )
         )
 
-    findings.extend(_tensor_layout_findings(model))
+    findings.extend(
+        _tensor_layout_findings(
+            model,
+            tensor_parallel_size=tensor_parallel_size,
+            vllm_version=vllm_version,
+        )
+    )
     return findings
 
 
@@ -299,6 +311,175 @@ def _configured_projection_dimensions(
     return None
 
 
+_QWEN2_ARCHITECTURE = "Qwen2ForCausalLM"
+_QWEN2_MODEL_TYPE = "qwen2"
+_QWEN2_ROW_PARALLEL_PATTERN = re.compile(
+    r"^model\.layers\.(\d+)\.(?:self_attn\.o_proj|mlp\.down_proj)$"
+)
+_VLLM_017_STABLE = re.compile(r"^0\.17\.\d+(?:\+[0-9A-Za-z._-]+)?$")
+
+
+def _target_tp_partition_check(
+    model: ModelInspection,
+    *,
+    family: str,
+    group_size: int,
+    validated_groups: list[dict[str, Any]],
+    tensor_parallel_size: int,
+    vllm_version: str | None,
+) -> dict[str, Any]:
+    evidence: dict[str, Any] = {
+        "contract_id": "vllm-0.17-gptq-input-group-partition",
+        "contract_source": (
+            "vLLM 0.17 GPTQLinearMethod.create_weights: "
+            "input_size_per_partition % group_size == 0"
+        ),
+        "applicable_vllm_versions": "stable 0.17.x",
+        "observed_vllm_version": vllm_version,
+        "tensor_parallel_size": tensor_parallel_size,
+        "architecture": model.architecture,
+        "model_type": model.config.get("model_type"),
+        "row_parallel_layout": (
+            "model.layers.N.self_attn.o_proj and model.layers.N.mlp.down_proj"
+        ),
+    }
+
+    def unknown(reason: str, **extra: Any) -> dict[str, Any]:
+        return {
+            **evidence,
+            "status": Status.UNKNOWN.value,
+            "reason": reason,
+            **extra,
+        }
+
+    if (
+        not isinstance(tensor_parallel_size, int)
+        or isinstance(tensor_parallel_size, bool)
+        or tensor_parallel_size < 1
+    ):
+        return unknown("target tensor_parallel_size is not a positive integer")
+    if tensor_parallel_size == 1:
+        return {
+            **evidence,
+            "status": "NOT_APPLICABLE",
+            "reason": "TP1 does not partition row-parallel input features",
+        }
+    if family != "gptq":
+        return unknown("the verified target-TP partition contract covers GPTQ only")
+    if not isinstance(vllm_version, str) or not _VLLM_017_STABLE.fullmatch(
+        vllm_version
+    ):
+        return unknown(
+            "the target vLLM version is outside the verified stable 0.17.x contract"
+        )
+    if (
+        model.architecture != _QWEN2_ARCHITECTURE
+        or model.config.get("model_type") != _QWEN2_MODEL_TYPE
+    ):
+        return unknown(
+            "the verified row-parallel layout covers explicit Qwen2/Qwen2.5 metadata only"
+        )
+    layer_count = model.config.get("num_hidden_layers")
+    if (
+        not isinstance(layer_count, int)
+        or isinstance(layer_count, bool)
+        or layer_count < 1
+    ):
+        return unknown("num_hidden_layers is required to prove row-layer coverage")
+    if not isinstance(group_size, int) or isinstance(group_size, bool) or group_size <= 0:
+        return unknown("a positive GPTQ group_size is required by this partition contract")
+
+    expected = {
+        name
+        for layer in range(layer_count)
+        for name in (
+            f"model.layers.{layer}.self_attn.o_proj",
+            f"model.layers.{layer}.mlp.down_proj",
+        )
+    }
+    observed = {
+        str(item["tensor_group"]): item
+        for item in validated_groups
+        if _QWEN2_ROW_PARALLEL_PATTERN.fullmatch(str(item["tensor_group"]))
+    }
+    missing = sorted(expected - observed.keys())
+    unexpected = sorted(observed.keys() - expected)
+    if missing or unexpected:
+        return unknown(
+            "row-parallel tensor coverage is incomplete or does not match config",
+            expected_row_group_count=len(expected),
+            observed_row_group_count=len(observed),
+            missing_row_groups=missing[:20],
+            unexpected_row_groups=unexpected[:20],
+        )
+    unverified_dimensions = sorted(
+        base
+        for base in expected
+        if observed[base].get("configured_dimensions_verified") is not True
+    )
+    if unverified_dimensions:
+        return unknown(
+            "row-parallel dimensions cannot be verified against config",
+            unverified_config_row_groups=unverified_dimensions[:20],
+        )
+
+    checks: list[dict[str, Any]] = []
+    uncomputable: list[dict[str, Any]] = []
+    violations: list[dict[str, Any]] = []
+    for base in sorted(expected):
+        input_features = observed[base].get("input_features")
+        if (
+            not isinstance(input_features, int)
+            or isinstance(input_features, bool)
+            or input_features <= 0
+            or input_features % tensor_parallel_size
+        ):
+            uncomputable.append(
+                {
+                    "tensor_group": base,
+                    "input_features": input_features,
+                    "reason": "input features are not exactly divisible by target TP",
+                }
+            )
+            continue
+        input_partition = input_features // tensor_parallel_size
+        remainder = input_partition % group_size
+        check = {
+            "tensor_group": base,
+            "input_features": input_features,
+            "input_size_per_partition": input_partition,
+            "group_size": group_size,
+            "remainder": remainder,
+        }
+        checks.append(check)
+        if remainder:
+            violations.append(check)
+
+    if uncomputable:
+        return unknown(
+            "one or more row-parallel input partitions cannot be computed exactly",
+            checked_row_groups=checks,
+            uncomputable_row_groups=uncomputable,
+        )
+    if violations:
+        return {
+            **evidence,
+            "status": Status.FAIL.value,
+            "reason": (
+                "target TP produces an input partition not divisible by GPTQ group_size"
+            ),
+            "checked_row_groups": checks,
+            "violations": violations,
+        }
+    return {
+        **evidence,
+        "status": Status.PASS.value,
+        "reason": "all verified Qwen row-parallel input partitions satisfy the contract",
+        "checked_row_groups": checks,
+        "violations": [],
+    }
+
+
 def _shape_consistency_finding(
     model: ModelInspection,
     *,
@@ -306,6 +487,8 @@ def _shape_consistency_finding(
     groups: dict[str, dict[str, list[dict[str, Any]]]],
     ungrouped: list[str],
     required: set[str],
+    tensor_parallel_size: int,
+    vllm_version: str | None,
 ) -> Finding:
     bits = model.quantization.get("bits")
     group_size = model.quantization.get("group_size")
@@ -345,6 +528,7 @@ def _shape_consistency_finding(
     contradictions: list[dict[str, Any]] = []
     unsupported: list[dict[str, Any]] = []
     validated = 0
+    validated_groups: list[dict[str, Any]] = []
     for base, tensors in sorted(groups.items()):
         if not {"qweight", "scales"}.issubset(tensors):
             continue
@@ -456,6 +640,17 @@ def _shape_consistency_finding(
             )
         else:
             validated += 1
+            validated_groups.append(
+                {
+                    "tensor_group": base,
+                    "input_features": input_features,
+                    "output_features": output_features,
+                    "configured_dimensions": (
+                        list(configured) if configured is not None else None
+                    ),
+                    "configured_dimensions_verified": configured is not None,
+                }
+            )
 
     evidence = {
         "format_invariant": (
@@ -490,6 +685,41 @@ def _shape_consistency_finding(
             details="Architecture-specific, fused, or non-GEMM layouts require a reviewed invariant.",
             evidence=evidence,
         )
+    target_tp = _target_tp_partition_check(
+        model,
+        family=family,
+        group_size=group_size,
+        validated_groups=validated_groups,
+        tensor_parallel_size=tensor_parallel_size,
+        vllm_version=vllm_version,
+    )
+    evidence["target_tp_partition"] = target_tp
+    if target_tp["status"] == Status.FAIL.value:
+        return _finding(
+            "MXPF-WEIGHT-002",
+            Status.FAIL,
+            Stage.MODEL,
+            "target tensor parallelism violates the verified GPTQ group partition contract",
+            suggestion=(
+                "Reduce tensor_parallel_size or use a checkpoint whose Qwen row-parallel "
+                "input partitions are divisible by group_size."
+            ),
+            evidence=evidence,
+            source="vLLM 0.17 GPTQLinearMethod.create_weights",
+        )
+    if target_tp["status"] == Status.UNKNOWN.value:
+        return _finding(
+            "MXPF-WEIGHT-002",
+            Status.UNKNOWN,
+            Stage.MODEL,
+            "packed tensor shapes are consistent but target TP partition safety is unproven",
+            details=(
+                "A hard TP conclusion requires the verified vLLM version, exact Qwen "
+                "row-parallel naming, and complete config/tensor coverage."
+            ),
+            evidence=evidence,
+            source="vLLM 0.17 GPTQLinearMethod.create_weights",
+        )
     return _finding(
         "MXPF-WEIGHT-002",
         Status.PASS,
@@ -499,7 +729,12 @@ def _shape_consistency_finding(
     )
 
 
-def _tensor_layout_findings(model: ModelInspection) -> list[Finding]:
+def _tensor_layout_findings(
+    model: ModelInspection,
+    *,
+    tensor_parallel_size: int,
+    vllm_version: str | None,
+) -> list[Finding]:
     family = model.quantization.get("family")
     counts = model.tensor_summary.get("quant_tensor_counts", {})
     if family not in {"gptq", "awq"}:
@@ -593,6 +828,8 @@ def _tensor_layout_findings(model: ModelInspection) -> list[Finding]:
         groups=groups,
         ungrouped=ungrouped,
         required=required,
+        tensor_parallel_size=tensor_parallel_size,
+        vllm_version=vllm_version,
     )
     return [name_finding, shape_finding]
 
@@ -1277,6 +1514,17 @@ def environment_findings(
 ) -> list[Finding]:
     findings: list[Finding] = []
     software = _environment_software_versions(environment)
+    official_collector = environment.get("official_collector")
+    collector_verification = (
+        official_collector.get("verification", {})
+        if isinstance(official_collector, dict)
+        else {}
+    )
+    collector_mismatches = [
+        {"field": field, **value}
+        for field, value in collector_verification.items()
+        if isinstance(value, dict) and value.get("state") == "MISMATCH"
+    ]
     missing = [
         name
         for name in ("torch", "vllm", "vllm_metax", "mcoplib")
@@ -1337,7 +1585,10 @@ def environment_findings(
             elif state == "unknown":
                 unknown_components.append(component)
 
-    if (
+    if collector_mismatches:
+        software_status = Status.UNKNOWN
+        software_summary = "official and local environment sources disagree"
+    elif (
         (
             incompatible_hits
             and incompatibility_coverage == "exhaustive"
@@ -1400,6 +1651,17 @@ def environment_findings(
                 "component_mismatches": component_mismatches,
                 "component_coverage": component_coverage,
                 "incompatibility_coverage": incompatibility_coverage,
+                "official_collector": (
+                    {
+                        "status": official_collector.get("status"),
+                        "executed": official_collector.get("executed"),
+                        "stdout_sha256": official_collector.get("stdout_sha256"),
+                        "verification": collector_verification,
+                    }
+                    if isinstance(official_collector, dict)
+                    else None
+                ),
+                "collector_mismatches": collector_mismatches,
             },
             source=profile.profile_id,
         )

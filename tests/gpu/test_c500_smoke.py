@@ -75,7 +75,8 @@ def test_c500_minimal_runtime_passes(tmp_path: Path) -> None:
 
     report = json.loads((output_dir / "report.json").read_text(encoding="utf-8"))
     assert report["decision"]["status"] == "PASS"
-    assert report["decision"]["deployable"] is True
+    assert report["decision"]["final_decision"] == "OBSERVED_RUNTIME_PASS"
+    assert report["decision"]["deployable"] is None
     runtime = report["stages"]["runtime"]
     assert runtime["status"] == "PASS"
     phase_statuses = {check["name"]: check["status"] for check in runtime["checks"]}

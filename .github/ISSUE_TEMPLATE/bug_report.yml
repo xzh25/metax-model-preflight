@@ -1,0 +1,64 @@
+name: Bug report
+description: Report a reproducible preflight, report, or runtime-classification problem.
+title: "[Bug]: "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        MetaX Model Preflight is experimental and unofficial.
+        Remove credentials, host addresses, private model paths, and restricted logs.
+  - type: input
+    id: revision
+    attributes:
+      label: Project revision
+      description: Git commit SHA or released version.
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Execution mode
+      options:
+        - CPU static
+        - C500 eager smoke
+        - Report validation
+        - Case evaluation
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: Include the smallest sanitized error or finding.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Minimal sanitized reproduction
+      description: Include command arguments but no credentials or private paths.
+      render: shell
+    validations:
+      required: true
+  - type: input
+    id: report_id
+    attributes:
+      label: Report ID or evidence digest
+      description: Optional. Do not attach a private evidence bundle.
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Safety checks
+      options:
+        - label: I removed credentials, host addresses, private paths, and restricted data.
+          required: true
+        - label: I did not interpret UNKNOWN as PASS or FAIL.
+          required: true

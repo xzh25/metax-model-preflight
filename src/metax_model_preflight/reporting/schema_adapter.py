@@ -12,6 +12,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
+from ..assessment import AssessmentResult, FinalDecision, assess_public_stages
 from ..runtime.protocol import (
     REQUIRED_RUNTIME_PHASES,
     runtime_evidence_passes,
@@ -504,6 +505,16 @@ def _public_environment(
     software = _mapping(internal.get("software"))
     system = _mapping(internal.get("system"))
     maca = _mapping(internal.get("maca"))
+    official_collector = _mapping(internal.get("official_collector"))
+    collector_facts = _mapping(official_collector.get("facts"))
+    collector_verification = _mapping(official_collector.get("verification"))
+
+    def observation_source(field: str, fallback: Any) -> Any:
+        verification = _mapping(collector_verification.get(field))
+        if verification.get("state") == "FILLED_FROM_OFFICIAL":
+            return "vllm_collect_env"
+        return fallback
+
     models = list(hardware.get("gpu_models") or [])
     memories = list(hardware.get("gpu_memory_total_mib") or [])
     attached = _integer(hardware.get("attached_gpu_count"), minimum=0) or 0
@@ -547,21 +558,32 @@ def _public_environment(
 
     components = []
     for name, version in sorted(software.items()):
+        source = observation_source(
+            f"software.{name}",
+            "python-package-metadata",
+        )
         components.append(
             {
                 "name": str(name),
                 "version": str(version) if version is not None else None,
                 "probe_status": "PASS" if version is not None else "UNKNOWN",
-                "source": "python-package-metadata",
+                "source": str(source),
                 "evidence_refs": [],
             }
         )
     observed_versions = (
-        ("driver", hardware.get("driver_version"), "mx-smi"),
+        (
+            "driver",
+            hardware.get("driver_version"),
+            observation_source("hardware.driver_version", "mx-smi"),
+        ),
         (
             "maca",
             hardware.get("maca_version") or maca.get("version"),
-            hardware.get("mx_smi_path") or maca.get("source"),
+            observation_source(
+                "hardware.maca_version",
+                hardware.get("mx_smi_path") or maca.get("source"),
+            ),
         ),
         ("python", system.get("python"), "python-runtime"),
     )
@@ -572,6 +594,51 @@ def _public_environment(
                 "version": str(version) if version is not None else None,
                 "probe_status": "PASS" if version is not None else "UNKNOWN",
                 "source": str(source) if source is not None else None,
+                "evidence_refs": [],
+            }
+        )
+    if official_collector:
+        status = str(official_collector.get("status") or "UNKNOWN").upper()
+        mismatched = any(
+            _mapping(value).get("state") == "MISMATCH"
+            for value in collector_verification.values()
+        )
+        stable_fact_observed = any(
+            value is not None and value != "" and value != []
+            for value in collector_facts.values()
+        )
+        source_parts = [
+            "collector=vllm_collect_env",
+            f"executed={str(official_collector.get('executed') is True).lower()}",
+            f"status={status}",
+        ]
+        stdout_digest = _digest(official_collector.get("stdout_sha256"))
+        executable_digest = _digest(
+            official_collector.get("executable_sha256")
+        )
+        if stdout_digest is not None:
+            source_parts.append(f"stdout_sha256={stdout_digest['value']}")
+        if executable_digest is not None:
+            source_parts.append(
+                f"executable_sha256={executable_digest['value']}"
+            )
+        components.append(
+            {
+                "name": "vllm_collect_env",
+                "version": (
+                    str(collector_facts["vllm_metax_version"])
+                    if collector_facts.get("vllm_metax_version") is not None
+                    else None
+                ),
+                "probe_status": (
+                    "PASS"
+                    if status == "COMPLETED"
+                    and official_collector.get("executed") is True
+                    and not mismatched
+                    and stable_fact_observed
+                    else "UNKNOWN"
+                ),
+                "source": ";".join(source_parts),
                 "evidence_refs": [],
             }
         )
@@ -659,29 +726,37 @@ def _public_capability(
 
 
 def _decision(
-    status: str,
-    summary: str,
+    assessment: AssessmentResult,
     findings: list[dict[str, Any]],
 ) -> dict[str, Any]:
-    if "conflict" in summary.lower():
-        reason_code = "evidence.conflict"
-    elif status == "PASS":
-        reason_code = "decision.deployable"
-    elif status == "FAIL":
-        reason_code = "decision.incompatible"
+    final_decision = assessment.final_decision
+    if final_decision is FinalDecision.BLOCKED:
+        status = "FAIL"
+        deployable = False
+        decisive_status = "FAIL"
+    elif final_decision is FinalDecision.OBSERVED_RUNTIME_PASS:
+        status = "PASS"
+        deployable = None
+        decisive_status = None
     else:
-        reason_code = "decision.insufficient_evidence"
-    decisive_status = status if status in {"FAIL", "UNKNOWN"} else None
+        status = "UNKNOWN"
+        deployable = None
+        decisive_status = (
+            "UNKNOWN"
+            if final_decision is FinalDecision.UNKNOWN
+            else None
+        )
     decisive = [
         item["finding_id"]
         for item in findings
         if decisive_status is not None and item["status"] == decisive_status
     ]
     return {
+        "final_decision": final_decision.value,
         "status": status,
-        "deployable": True if status == "PASS" else False if status == "FAIL" else None,
-        "summary": summary or "Preflight decision is unavailable.",
-        "reason_code": reason_code,
+        "deployable": deployable,
+        "summary": assessment.summary,
+        "reason_code": assessment.reason_code,
         "decisive_finding_ids": decisive,
     }
 
@@ -706,7 +781,11 @@ def _artifact(
 def _reproduction_command(internal: Mapping[str, Any]) -> list[str]:
     request = _mapping(internal.get("request"))
     capability = _mapping(internal.get("capability"))
-    command = ["vllm-metax", "doctor", str(request.get("model") or "<model>")]
+    command = [
+        "metax-model-preflight",
+        "doctor",
+        str(request.get("model") or "<model>"),
+    ]
     if request.get("revision"):
         command.extend(("--revision", str(request["revision"])))
     if request.get("allow_download"):
@@ -814,7 +893,7 @@ def _public_evidence(internal: Mapping[str, Any]) -> dict[str, Any]:
                 (
                     "GPU runtime was requested and still requires the explicit environment gate."
                     if request.get("run_runtime")
-                    else "Runtime was not requested; the runtime stage is UNKNOWN."
+                    else "Runtime was not requested; this runtime path is NOT_RUN."
                 ),
             ],
         },
@@ -906,6 +985,11 @@ def adapt_report(internal_report: Mapping[str, Any]) -> dict[str, Any]:
             "Runtime was requested, but complete four-phase and worker lifecycle "
             "evidence is unavailable."
         )
+    assessment = assess_public_stages(
+        stages,
+        legacy_status=status,
+        legacy_summary=summary,
+    )
     generated_at = str(internal.get("generated_at"))
     tool_version = str(tool.get("version") or "unknown")
     ruleset_version = str(
@@ -953,8 +1037,9 @@ def adapt_report(internal_report: Mapping[str, Any]) -> dict[str, Any]:
             match_status=stages["capability_match"]["status"],
         ),
         "stages": stages,
+        "assessment": assessment.components.to_dict(),
         "findings": findings,
-        "decision": _decision(status, summary, findings),
+        "decision": _decision(assessment, findings),
         "evidence": _public_evidence(internal),
         "validity": _public_validity(
             _mapping(internal.get("validity")),

@@ -10,19 +10,138 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from metax_model_preflight.assessment import FinalDecision, assess_public_stages
 from metax_model_preflight.metax.environment import collect_environment
-from metax_model_preflight.models import Status
+from metax_model_preflight.models import Finding, Stage, StageResult, Status
+from metax_model_preflight.pipeline import _overall_status
 from metax_model_preflight.runtime.classifier import classify_runtime_error
 from metax_model_preflight.runtime.runner import run_minimal_runtime
 from metax_model_preflight.runtime.worker import main as worker_main
 
 
 class EnvironmentRuntimeTests(unittest.TestCase):
+    @patch("metax_model_preflight.metax.environment.run_official_collector")
     @patch("metax_model_preflight.metax.environment._run")
-    def test_cpu_default_never_executes_mx_smi(self, run) -> None:
-        environment = collect_environment(probe_hardware=False)
+    def test_cpu_default_never_executes_mx_smi(
+        self,
+        run,
+        official_collector,
+    ) -> None:
+        with patch.dict(
+            "os.environ",
+            {"METAX_PREFLIGHT_ENABLE_GPU": "1"},
+            clear=True,
+        ):
+            environment = collect_environment(probe_hardware=False)
+
         run.assert_not_called()
+        official_collector.assert_not_called()
         self.assertFalse(environment["hardware"]["probe_executed"])
+        self.assertNotIn("official_collector", environment)
+
+    @patch("metax_model_preflight.metax.environment.run_official_collector")
+    @patch("metax_model_preflight.metax.environment._run")
+    @patch("metax_model_preflight.metax.environment.shutil.which")
+    def test_hardware_request_without_gpu_gate_skips_official_collector(
+        self,
+        which,
+        run,
+        official_collector,
+    ) -> None:
+        which.return_value = None
+        with patch.dict("os.environ", {}, clear=True):
+            environment = collect_environment(probe_hardware=True)
+
+        run.assert_not_called()
+        official_collector.assert_not_called()
+        self.assertNotIn("official_collector", environment)
+
+    @patch("metax_model_preflight.metax.environment.run_official_collector")
+    @patch("metax_model_preflight.metax.environment._run")
+    @patch("metax_model_preflight.metax.environment.shutil.which")
+    def test_hardware_request_and_gpu_gate_use_official_collector(
+        self,
+        which,
+        run,
+        official_collector,
+    ) -> None:
+        which.return_value = None
+        official_collector.return_value = {
+            "collector": "vllm_collect_env",
+            "status": "COMPLETED",
+            "executed": True,
+        }
+        with patch.dict(
+            "os.environ",
+            {"METAX_PREFLIGHT_ENABLE_GPU": "1"},
+            clear=True,
+        ):
+            environment = collect_environment(probe_hardware=True)
+
+        run.assert_not_called()
+        official_collector.assert_called_once_with()
+        self.assertEqual(
+            environment["official_collector"]["status"],
+            "COMPLETED",
+        )
+
+    def test_runtime_pass_with_collector_mismatch_is_evidence_conflict(self) -> None:
+        environment = StageResult(
+            name=Stage.ENVIRONMENT,
+            status=Status.UNKNOWN,
+            required=True,
+            executed=True,
+            summary="environment sources disagree",
+            findings=[
+                Finding(
+                    rule_id="MXPF-ENV-001",
+                    status=Status.UNKNOWN,
+                    stage=Stage.ENVIRONMENT,
+                    summary="official and local environment sources disagree",
+                    evidence={
+                        "collector_mismatches": [
+                            {
+                                "field": "software.vllm",
+                                "state": "MISMATCH",
+                            }
+                        ]
+                    },
+                ),
+                Finding(
+                    rule_id="MXPF-000-HARDWARE-TARGET",
+                    status=Status.PASS,
+                    stage=Stage.ENVIRONMENT,
+                    summary="target hardware observed",
+                ),
+            ],
+        )
+        runtime = StageResult(
+            name=Stage.RUNTIME,
+            status=Status.PASS,
+            required=True,
+            executed=True,
+            summary="bounded runtime passed",
+        )
+
+        status, summary = _overall_status([environment, runtime])
+        assessment = assess_public_stages(
+            {
+                "static_model": {"status": "PASS"},
+                "environment": {"status": "UNKNOWN"},
+                "capability_match": {"status": "UNKNOWN"},
+                "runtime": {
+                    "status": "PASS",
+                    "reason_code": "runtime.passed",
+                },
+            },
+            legacy_status=status,
+            legacy_summary=summary,
+        )
+
+        self.assertEqual(status, Status.UNKNOWN)
+        self.assertIn("conflict", summary)
+        self.assertEqual(assessment.final_decision, FinalDecision.UNKNOWN)
+        self.assertEqual(assessment.reason_code, "evidence.conflict")
 
     def test_kernel_error_classification(self) -> None:
         result = classify_runtime_error(

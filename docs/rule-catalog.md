@@ -140,6 +140,33 @@ data/rules/catalog.json
 
 前提是格式契约已经验证，且不是靠猜测识别格式。
 
+### `MXPF-WEIGHT-002` 的目标 TP 版本边界
+
+该规则仍是一个 ID；目标 TP 检查是 packed tensor shape 契约的一部分，不新增规则数量。
+当前硬判定仅覆盖以下条件的交集：
+
+- GPTQ 且 `group_size` 为正整数；
+- `architectures[0] == Qwen2ForCausalLM` 且 `model_type == qwen2`；
+- tensor 名称完整匹配
+  `model.layers.N.self_attn.o_proj` 和 `model.layers.N.mlp.down_proj`；
+- config 层数、hidden/intermediate/head 维度与每组 packed tensor shape 可以互相验证；
+- 当前执行环境为稳定 vLLM `0.17.x`；
+- 目标 `tensor_parallel_size` 为明确正整数。
+
+依据的版本契约是 vLLM 0.17
+`GPTQLinearMethod.create_weights` 对
+`input_size_per_partition % group_size == 0` 的要求。以已观测的 Qwen2.5 GPTQ
+checkpoint 为例，hidden input 为 896，TP2 后为 448，`448 % 128 == 64`，因此可以在
+加载完整权重前确定性 FAIL；TP1 不触发分区检查。
+
+来源记录：上游位置为
+`vllm/model_executor/layers/quantization/gptq.py::GPTQLinearMethod.create_weights`；
+远端复现实验报告 ID 为 `20260725T140527Z-c258b1c829`。
+
+vLLM 版本缺失、不是稳定 0.17.x、架构或 row-parallel 命名不明确、层覆盖不完整、维度
+不能由 config 与 tensor 双向确认时，目标 TP 子检查固定返回 UNKNOWN。扩展到其他版本、
+架构或布局前，必须重新核对上游实现并增加真实正负案例，同时升级 ruleset version。
+
 以下规则在只有 `c500-provisional.json` 时通常为 UNKNOWN：
 
 - 所有 `MXPF-MODEL-*` capability 匹配；

@@ -1,0 +1,22 @@
+{
+  "complete": true,
+  "files": [
+    {
+      "path": "report.json",
+      "sha256": "f4bb66b364ad9c9c48ad7dbd7fa084988f8427fb7d53917187cdd502f8d8f46f",
+      "size": 26211
+    },
+    {
+      "path": "report.txt",
+      "sha256": "e2ea4de243d6fbdbf381aeaf697b267a150f757ccb4158dd7c0a13f4a8674ab0",
+      "size": 3976
+    },
+    {
+      "path": "tensor-manifest.jsonl",
+      "sha256": "3a615b6e7f5e287f8db602c6031c8b4d077c00822ebd1ac0165937ccbe642e6a",
+      "size": 343
+    }
+  ],
+  "report_id": "20260725T180217Z-266c4ccb90",
+  "schema_version": "1.0"
+}
