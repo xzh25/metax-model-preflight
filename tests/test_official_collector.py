@@ -8,7 +8,10 @@ import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from metax_model_preflight.metax.environment import collect_environment
+from metax_model_preflight.metax.environment import (
+    _same_vllm_metax_version,
+    collect_environment,
+)
 from metax_model_preflight.metax.official_collector import (
     run_official_collector,
 )
@@ -74,6 +77,19 @@ PASSWORD=should-not-escape
         self.assertNotIn("stdout", result)
         self.assertNotIn("stderr", result)
         self.assertNotIn("should-not-escape", repr(result))
+
+    def test_vllm_metax_version_compares_release_and_git_identity(self) -> None:
+        local = "0.17.0+gd10261.d20260409.maca3.5.3.20.torch2.8"
+        official = "0.17.0+gd10261.d20260409 (git sha: d10261, date: 20260409)"
+
+        self.assertTrue(_same_vllm_metax_version(local, official))
+        self.assertFalse(
+            _same_vllm_metax_version(
+                local,
+                "0.17.0+gabcdef.d20260409 (git sha: abcdef0, date: 20260409)",
+            )
+        )
+        self.assertFalse(_same_vllm_metax_version("0.17.0", "0.17.0+vendor"))
 
     @patch(
         "metax_model_preflight.metax.official_collector.shutil.which",

@@ -9,6 +9,7 @@ import re
 import shutil
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -47,11 +48,34 @@ def _same_observation(local: Any, official: Any) -> bool:
     return str(local).strip() == str(official).strip()
 
 
+def _same_vllm_metax_version(local: Any, official: Any) -> bool:
+    """Compare release/Git identity while other build facts stay separate."""
+
+    def identity(value: Any) -> tuple[str, str] | None:
+        text = str(value).strip()
+        release = re.match(r"^(\d+(?:\.\d+){2,})", text)
+        git_sha = re.search(
+            r"(?:\+g|git\s+sha\s*:\s*)([0-9a-f]{6,40})",
+            text,
+            flags=re.IGNORECASE,
+        )
+        if release is None or git_sha is None:
+            return None
+        return release.group(1), git_sha.group(1).lower()
+
+    local_identity = identity(local)
+    official_identity = identity(official)
+    if local_identity is not None and official_identity is not None:
+        return local_identity == official_identity
+    return _same_observation(local, official)
+
+
 def _reconcile_observation(
     *,
     local: Any,
     official: Any,
     apply_official: Any,
+    equivalent: Callable[[Any, Any], bool] = _same_observation,
 ) -> dict[str, Any]:
     local_missing = local is None or local == "" or local == []
     official_missing = official is None or official == "" or official == []
@@ -60,7 +84,7 @@ def _reconcile_observation(
     elif local_missing:
         apply_official(official)
         state = "FILLED_FROM_OFFICIAL"
-    elif _same_observation(local, official):
+    elif equivalent(local, official):
         state = "MATCH"
     else:
         state = "MISMATCH"
@@ -100,6 +124,11 @@ def _reconcile_official_collector(
             official=facts.get(official_name),
             apply_official=lambda value, name=local_name: packages.__setitem__(
                 name, str(value)
+            ),
+            equivalent=(
+                _same_vllm_metax_version
+                if local_name == "vllm_metax"
+                else _same_observation
             ),
         )
 
