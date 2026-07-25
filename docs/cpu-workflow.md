@@ -57,14 +57,14 @@ METAX_PREFLIGHT_SKIP_CHECK=1 ./scripts/bootstrap_cpu.sh
 
 ```bash
 source .venv/bin/activate
-vllm-metax doctor /path/to/model \
+metax-model-preflight doctor /path/to/model \
   --output-dir artifacts/cpu/my-model
 ```
 
 使用能力材料时：
 
 ```bash
-vllm-metax doctor /path/to/model \
+metax-model-preflight doctor /path/to/model \
   --capabilities data/capabilities/c500-provisional.json \
   --output-dir artifacts/cpu/my-model-provisional
 ```
@@ -78,7 +78,7 @@ CPU 默认行为：
 - 不加载模型权重到设备；
 - 不执行 prefill/decode；
 - 不自动下载未缓存的大模型；
-- runtime stage 为未执行的 `UNKNOWN`。
+- `runtime_smoke_eager` 和 `runtime_default_path` 均为 `NOT_RUN`。
 
 静态模型阶段可以识别 config 缺失、index 指向缺失 shard、损坏 header，以及 GPTQ/AWQ
 声明和 tensor layout 的明显不一致。缺少权威 MetaX 能力信息时，兼容性仍为

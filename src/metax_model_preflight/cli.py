@@ -1,4 +1,4 @@
-"""Command-line entry point for ``vllm-metax doctor``."""
+"""Command-line entry point for ``metax-model-preflight``."""
 
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ EXIT_CODES = {
 
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="vllm-metax",
+        prog="metax-model-preflight",
         description="MetaX C500 model deployment preflight checks",
     )
     parser.add_argument("--version", action="version", version=__version__)
@@ -194,10 +194,13 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(json.dumps(result, ensure_ascii=False, indent=2, sort_keys=True))
             return 0 if result["meets_thresholds"] else 2
     except (PreflightError, OSError, ValueError, json.JSONDecodeError) as exc:
-        print(f"vllm-metax: {type(exc).__name__}: {exc}", file=sys.stderr)
+        print(f"metax-model-preflight: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 64
     except Exception as exc:
-        print(f"vllm-metax: internal error: {type(exc).__name__}: {exc}", file=sys.stderr)
+        print(
+            f"metax-model-preflight: internal error: {type(exc).__name__}: {exc}",
+            file=sys.stderr,
+        )
         return 70
     return 64
 

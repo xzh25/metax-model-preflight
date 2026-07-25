@@ -196,7 +196,7 @@
       "uri": "../../cases/observed/CASE-C500-QWEN25-GPTQ-TP1-20260725.json",
       "digest": {
         "algorithm": "sha256",
-        "value": "ba3e51c4f9a3bccbf4bab3427c9a3487ba2af37019f668b2dcd90c2788985a5a"
+        "value": "9681f015f09cff4ee7003400cbcbd8f1d98b8e7b361bcec5518180e7a11f9fef"
       },
       "retrieved_at": "2026-07-25T14:02:33.305579Z",
       "notes": "Exact pinned checkpoint and captured environment only; the case records the evidence-bundle manifest digest."
@@ -208,7 +208,7 @@
       "uri": "../../cases/observed/CASE-C500-QWEN25-AWQ-TP1-20260725.json",
       "digest": {
         "algorithm": "sha256",
-        "value": "83056afd153baecf5a7db66094e90b149545385e9288591c57f7f4f063217eb3"
+        "value": "9915946ceea9774337e463737fff385b973cba494bf60f28ce40e33b675c00c2"
       },
       "retrieved_at": "2026-07-25T14:03:39.356828Z",
       "notes": "Exact pinned checkpoint and captured environment only; the case records the evidence-bundle manifest digest."

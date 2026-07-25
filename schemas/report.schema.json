@@ -53,6 +53,9 @@
     "capability": {
       "$ref": "#/$defs/capabilityReference"
     },
+    "assessment": {
+      "$ref": "#/$defs/assessment"
+    },
     "stages": {
       "$ref": "#/$defs/stages"
     },
@@ -86,6 +89,32 @@
         "PASS",
         "FAIL",
         "UNKNOWN"
+      ]
+    },
+    "capabilityMatch": {
+      "type": "string",
+      "enum": [
+        "SUPPORTED",
+        "UNSUPPORTED",
+        "UNDECLARED"
+      ]
+    },
+    "runtimeOutcome": {
+      "type": "string",
+      "enum": [
+        "PASS",
+        "FAIL",
+        "UNKNOWN",
+        "NOT_RUN"
+      ]
+    },
+    "finalDecision": {
+      "type": "string",
+      "enum": [
+        "BLOCKED",
+        "UNKNOWN",
+        "NO_KNOWN_BLOCKER",
+        "OBSERVED_RUNTIME_PASS"
       ]
     },
     "tool": {
@@ -571,6 +600,34 @@
         }
       }
     },
+    "assessment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "static_model",
+        "environment_match",
+        "capability_match",
+        "runtime_smoke_eager",
+        "runtime_default_path"
+      ],
+      "properties": {
+        "static_model": {
+          "$ref": "#/$defs/status"
+        },
+        "environment_match": {
+          "$ref": "#/$defs/status"
+        },
+        "capability_match": {
+          "$ref": "#/$defs/capabilityMatch"
+        },
+        "runtime_smoke_eager": {
+          "$ref": "#/$defs/runtimeOutcome"
+        },
+        "runtime_default_path": {
+          "$ref": "#/$defs/runtimeOutcome"
+        }
+      }
+    },
     "stage": {
       "type": "object",
       "additionalProperties": false,
@@ -747,6 +804,9 @@
         "decisive_finding_ids"
       ],
       "properties": {
+        "final_decision": {
+          "$ref": "#/$defs/finalDecision"
+        },
         "status": {
           "$ref": "#/$defs/status"
         },
@@ -754,7 +814,8 @@
           "type": [
             "boolean",
             "null"
-          ]
+          ],
+          "description": "Deprecated compatibility projection. Null never means production certification."
         },
         "summary": {
           "type": "string",
@@ -783,7 +844,10 @@
           "then": {
             "properties": {
               "deployable": {
-                "const": true
+                "enum": [
+                  true,
+                  null
+                ]
               }
             }
           }

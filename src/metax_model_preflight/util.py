@@ -11,7 +11,21 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
-_HF_TOKEN = re.compile(r"\bhf_[A-Za-z0-9]{16,}\b")
+_INLINE_CREDENTIALS = (
+    (re.compile(r"\bhf_[A-Za-z0-9]{16,}\b"), "<redacted-hf-token>"),
+    (
+        re.compile(r"\bgh[pousr]_[A-Za-z0-9_]{20,}\b"),
+        "<redacted-github-token>",
+    ),
+    (re.compile(r"\bAKIA[0-9A-Z]{16}\b"), "<redacted-aws-access-key>"),
+    (
+        re.compile(
+            r"(?i)\b(password|passwd|secret|authorization|cookie)"
+            r"\s*[:=]\s*[^\s,;]+"
+        ),
+        r"\1=<redacted>",
+    ),
+)
 _BUILD_REVISION = re.compile(r"^[A-Fa-f0-9]{7,64}$")
 _SECRET_KEY_PARTS = frozenset(
     {"password", "passwd", "secret", "authorization", "cookie"}
@@ -98,7 +112,9 @@ def redact(value: Any) -> Any:
     if isinstance(value, tuple):
         return [redact(item) for item in value]
     if isinstance(value, str):
-        return _HF_TOKEN.sub("<redacted-hf-token>", value)
+        for pattern, replacement in _INLINE_CREDENTIALS:
+            value = pattern.sub(replacement, value)
+        return value
     return value
 
 

@@ -13,7 +13,7 @@ from . import __version__
 from .checks import capability_findings, environment_findings, model_findings
 from .errors import ModelResolutionError
 from .metax.capabilities import load_capabilities
-from .metax.environment import collect_environment
+from .metax.environment import collect_environment, installed_package_versions
 from .model.inspector import ModelInspection, inspect_model
 from .model.resolver import resolve_model
 from .models import Finding, Stage, StageResult, Status, aggregate_findings
@@ -96,6 +96,14 @@ def _resolution_error_stage(exc: ModelResolutionError, duration_ms: int) -> Stag
 
 def _overall_status(stages: list[StageResult]) -> tuple[Status, str]:
     runtime = next(stage for stage in stages if stage.name is Stage.RUNTIME)
+    environment_conflicts = [
+        finding
+        for stage in stages
+        for finding in stage.findings
+        if finding.rule_id == "MXPF-ENV-001"
+        and isinstance(finding.evidence.get("collector_mismatches"), list)
+        and finding.evidence["collector_mismatches"]
+    ]
     other_failures = [
         finding
         for stage in stages
@@ -104,6 +112,11 @@ def _overall_status(stages: list[StageResult]) -> tuple[Status, str]:
         if finding.status is Status.FAIL
     ]
     if runtime.executed and runtime.status is Status.PASS:
+        if environment_conflicts:
+            return (
+                Status.UNKNOWN,
+                "runtime passed but official and local environment evidence conflict",
+            )
         if other_failures:
             return (
                 Status.UNKNOWN,
@@ -186,7 +199,12 @@ def run_doctor(options: DoctorOptions) -> DoctorResult:
         started = time.monotonic()
         try:
             inspection = inspect_model(resolved)
-            findings = model_findings(inspection)
+            target_software = installed_package_versions()
+            findings = model_findings(
+                inspection,
+                tensor_parallel_size=options.tensor_parallel_size,
+                vllm_version=target_software.get("vllm"),
+            )
             stages.append(
                 _stage(
                     name=Stage.MODEL,

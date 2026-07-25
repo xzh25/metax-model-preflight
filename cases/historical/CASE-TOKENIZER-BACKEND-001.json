@@ -53,7 +53,7 @@
     "required_device_count": 1,
     "network_required": false,
     "timeout_seconds": 1800,
-    "arguments": ["vllm-metax", "doctor", "<MODEL>", "--probe-hardware", "--run-runtime"],
+    "arguments": ["metax-model-preflight", "doctor", "<MODEL>", "--probe-hardware", "--run-runtime"],
     "environment_variables": {}
   },
   "expected": {

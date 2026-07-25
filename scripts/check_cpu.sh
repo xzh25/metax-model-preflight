@@ -24,9 +24,11 @@ export PYTHONDONTWRITEBYTECODE=1
 cd "${project_root}"
 
 lint_targets=("src")
-if [[ -d "tests" ]]; then
-  lint_targets+=("tests")
-fi
+for candidate in tests examples scripts; do
+  if [[ -d "${candidate}" ]]; then
+    lint_targets+=("${candidate}")
+  fi
+done
 
 echo "Running ruff"
 "${python_bin}" -m ruff check "${lint_targets[@]}"

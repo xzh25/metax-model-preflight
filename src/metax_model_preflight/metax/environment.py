@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from ..util import env_subset, redact, sha256_json
+from .official_collector import run_official_collector
 
 PACKAGE_NAMES = {
     "torch": ("torch",),
@@ -33,6 +34,105 @@ SAFE_ENV_NAMES = (
     "METAX_PREFLIGHT_ENABLE_GPU",
 )
 
+OFFICIAL_COLLECTOR_GATE = "METAX_PREFLIGHT_ENABLE_GPU"
+
+
+def _same_observation(local: Any, official: Any) -> bool:
+    if isinstance(local, list) and isinstance(official, list):
+        return {
+            str(item).strip().casefold() for item in local
+        } == {
+            str(item).strip().casefold() for item in official
+        }
+    return str(local).strip() == str(official).strip()
+
+
+def _reconcile_observation(
+    *,
+    local: Any,
+    official: Any,
+    apply_official: Any,
+) -> dict[str, Any]:
+    local_missing = local is None or local == "" or local == []
+    official_missing = official is None or official == "" or official == []
+    if official_missing:
+        state = "UNAVAILABLE" if local_missing else "LOCAL_ONLY"
+    elif local_missing:
+        apply_official(official)
+        state = "FILLED_FROM_OFFICIAL"
+    elif _same_observation(local, official):
+        state = "MATCH"
+    else:
+        state = "MISMATCH"
+    return {
+        "state": state,
+        "local": local,
+        "official": official,
+    }
+
+
+def _reconcile_official_collector(
+    collector: dict[str, Any],
+    *,
+    packages: dict[str, str | None],
+    maca: dict[str, str | None],
+    hardware: dict[str, Any],
+) -> None:
+    """Cross-check the official facts and fill only facts missing locally."""
+
+    if collector.get("status") != "COMPLETED":
+        collector["verification"] = {}
+        return
+    facts = collector.get("facts")
+    if not isinstance(facts, dict):
+        collector["verification"] = {}
+        return
+
+    verification: dict[str, dict[str, Any]] = {}
+    software_fields = {
+        "torch": "torch_version",
+        "vllm": "vllm_version",
+        "vllm_metax": "vllm_metax_version",
+    }
+    for local_name, official_name in software_fields.items():
+        verification[f"software.{local_name}"] = _reconcile_observation(
+            local=packages.get(local_name),
+            official=facts.get(official_name),
+            apply_official=lambda value, name=local_name: packages.__setitem__(
+                name, str(value)
+            ),
+        )
+
+    verification["hardware.driver_version"] = _reconcile_observation(
+        local=hardware.get("driver_version"),
+        official=facts.get("driver_version"),
+        apply_official=lambda value: hardware.__setitem__(
+            "driver_version", str(value)
+        ),
+    )
+    local_maca = hardware.get("maca_version") or maca.get("version")
+
+    def apply_maca(value: Any) -> None:
+        version = str(value)
+        hardware["maca_version"] = version
+        if not maca.get("version"):
+            maca["version"] = version
+            maca["source"] = "vllm_collect_env"
+
+    verification["hardware.maca_version"] = _reconcile_observation(
+        local=local_maca,
+        official=facts.get("maca_version"),
+        apply_official=apply_maca,
+    )
+    verification["hardware.gpu_models"] = _reconcile_observation(
+        local=hardware.get("gpu_models") or [],
+        official=facts.get("gpu_models") or [],
+        apply_official=lambda value: hardware.__setitem__(
+            "gpu_models", [str(item) for item in value]
+        ),
+    )
+    collector["verification"] = verification
+
 
 def _distribution_version(candidates: tuple[str, ...]) -> str | None:
     for name in candidates:
@@ -41,6 +141,15 @@ def _distribution_version(candidates: tuple[str, ...]) -> str | None:
         except importlib.metadata.PackageNotFoundError:
             continue
     return None
+
+
+def installed_package_versions() -> dict[str, str | None]:
+    """Read installed distribution versions without importing their packages."""
+
+    return {
+        label: _distribution_version(candidates)
+        for label, candidates in PACKAGE_NAMES.items()
+    }
 
 
 def _run(command: list[str], *, timeout: float = 8.0) -> dict[str, Any]:
@@ -111,10 +220,7 @@ def collect_environment(*, probe_hardware: bool = False) -> dict[str, Any]:
     accelerator Python package is imported.
     """
 
-    packages = {
-        label: _distribution_version(candidates)
-        for label, candidates in PACKAGE_NAMES.items()
-    }
+    packages = installed_package_versions()
     maca = _read_maca_version()
     hardware: dict[str, Any] = {
         "probe_requested": probe_hardware,
@@ -155,6 +261,18 @@ def collect_environment(*, probe_hardware: bool = False) -> dict[str, Any]:
         "environment_variables": redact(env_subset(SAFE_ENV_NAMES)),
         "hardware_probe": redact(probe) if probe else None,
     }
+    if probe_hardware and os.environ.get(OFFICIAL_COLLECTOR_GATE) == "1":
+        # vllm_collect_env imports torch/vLLM and invokes mx-smi internally.
+        # Keep that work in a child process and only cross this boundary when
+        # both the hardware request and the existing remote GPU gate are set.
+        official_collector = run_official_collector()
+        _reconcile_official_collector(
+            official_collector,
+            packages=packages,
+            maca=maca,
+            hardware=hardware,
+        )
+        result["official_collector"] = official_collector
     stable = {
         "software": packages,
         "maca_version": maca["version"],
@@ -164,4 +282,3 @@ def collect_environment(*, probe_hardware: bool = False) -> dict[str, Any]:
     }
     result["fingerprint"] = sha256_json(stable)
     return result
-

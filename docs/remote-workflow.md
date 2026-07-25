@@ -128,7 +128,7 @@ python tools/remote/metax_copy_to_remote.py \
   --ssh-command 'ssh -p 22 root@gpu.example' \
   pyproject.toml src tests \
   --recursive \
-  /workspace/MetaX_Model_Preflight
+  /workspace/metax-model-preflight
 ```
 
 检查后添加 `--secret-file ... --execute` 才真正上传。
@@ -138,7 +138,7 @@ python tools/remote/metax_copy_to_remote.py \
 ```bash
 python tools/remote/metax_copy_from_remote.py \
   --secret-file ~/.config/metax-model-preflight/remote.secret \
-  /workspace/MetaX_Model_Preflight/artifacts/run.json \
+  /workspace/metax-model-preflight/artifacts/run.json \
   ./artifacts/remote
 ```
 

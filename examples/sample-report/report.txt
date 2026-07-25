@@ -1,0 +1,78 @@
+MetaX Model Preflight
+========================================================================
+Final decision: UNKNOWN
+Legacy status:  UNKNOWN
+Production use: not certified
+Summary:       no deterministic failure found, but required C500 evidence is incomplete
+Report ID:     20260725T180217Z-266c4ccb90
+Generated:     2026-07-25T18:02:17.108891+00:00
+Execution mode: static-only
+
+Model
+------------------------------------------------------------------------
+Requested:     synthetic-model
+Resolved path: unknown
+Revision:      unknown
+Architecture:  Qwen2ForCausalLM
+Quantization:  gptq
+Bits/group:    4 / 128
+Weight shards: 1
+Tensor count:  3
+Structure hash:sha256:e445da84d68095ffe128f63d7d51f02518fa7420716a144307119663b247cb9c
+
+MetaX environment
+------------------------------------------------------------------------
+Environment:   UNKNOWN
+GPU probe:     not executed
+GPU model(s):  none
+GPU memory:    none
+Driver/MACA:   unknown / unknown
+PyTorch:       unknown
+vLLM:          unknown
+vLLM-MetaX:    unknown
+mcoplib:       unknown
+
+Stage results
+------------------------------------------------------------------------
+[PASS       ] static_model
+[UNKNOWN    ] environment_match
+[UNDECLARED ] capability_match
+[NOT_RUN    ] runtime_smoke_eager
+[NOT_RUN    ] runtime_default_path
+
+[PASS   ] static_model       (static_model.passed) - model reference resolved; static model metadata checks completed
+[UNKNOWN] environment        (environment.incomplete) - environment facts collected without importing accelerator libraries
+[UNKNOWN] capability_match   (capability_match.incomplete) - MetaX capability matching completed
+[UNKNOWN] runtime            (runtime.not_run) - C500 minimal runtime validation was not requested
+
+Actionable findings
+------------------------------------------------------------------------
+[UNKNOWN] MXPF-000-CAPABILITY: no MetaX capability manifest was provided
+  Next:   Obtain a machine-readable manifest from the kernel/mcoplib owner.
+[UNKNOWN] MXPF-MODEL-001: capability profile has no gptq entry
+[UNKNOWN] MXPF-MODEL-002: model architecture support is not established
+[UNKNOWN] MXPF-QUANT-001: capability profile does not state supported bits
+[UNKNOWN] MXPF-QUANT-002: capability profile does not state supported group_size
+[UNKNOWN] MXPF-QUANT-003: capability profile does not state supported packing
+[UNKNOWN] MXPF-QUANT-004: capability profile does not state supported scale_dtype
+[UNKNOWN] MXPF-QUANT-005: model does not declare compute_dtype
+  Next:   Add or recover compute_dtype in quantization_config.
+[UNKNOWN] MXPF-QUANT-006: capability profile does not state supported zero_point_mode
+[UNKNOWN] MXPF-QUANT-007: capability profile does not state supported desc_act
+[UNKNOWN] MXPF-ENV-001: required MetaX runtime package versions are incomplete
+  Next:   Run inside the intended vLLM-MetaX environment and provide a reviewed matrix.
+[UNKNOWN] MXPF-000-HARDWARE-TARGET: GPU probe was deliberately not executed
+[UNKNOWN] MXPF-KERNEL-001: kernel requirements lack effective official/verified authority
+  Next:   Use a reviewed mcoplib/kernel inventory producer that reports the exact model-required feature set and per-feature states.
+[UNKNOWN] MXPF-RESOURCE-001: resource capacity cannot be proven from checkpoint size alone
+  Next:   Use a versioned memory estimator and confirm capacity with minimal runtime.
+[UNKNOWN] MXPF-016-RUNTIME: C500 minimal runtime validation was not requested
+  Next:   After the GPU node is ready, use --probe-hardware --run-runtime.
+
+Evidence validity
+------------------------------------------------------------------------
+State:          VALID
+Reason:         Evidence fingerprints were captured for this report.
+Model key:      sha256:3c4eb6c8116919386b6d8269e3e453efb37aad8b54fea503e41d70907fbd468b
+Capability key: sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a
+Recheck after changing the model, driver, MACA, PyTorch, vLLM-MetaX, mcoplib, capability manifest, or rules.

@@ -29,7 +29,7 @@ src/metax_model_preflight/
 ├── checks/          GPTQ/AWQ、环境和能力匹配规则
 ├── runtime/         显式 GPU runtime 适配器
 ├── reporting/       JSON、文本和证据目录
-└── cli.py           `vllm-metax doctor`
+└── cli.py           `metax-model-preflight doctor`
 ```
 
 部分目录会随首期实现逐步补齐，但依赖方向以 `docs/architecture.md` 为准。
@@ -99,7 +99,7 @@ safetensors 文件，不能只放 LFS pointer。
 稳定入口：
 
 ```text
-vllm-metax doctor MODEL --output-dir DIR
+metax-model-preflight doctor MODEL --output-dir DIR
 ```
 
 支持：
@@ -112,8 +112,9 @@ CPU 默认不加后两个选项。GPU wrapper 统一追加它们，并要求
 `METAX_PREFLIGHT_ENABLE_GPU=1`。新增会产生网络、GPU 或外部写入的选项时，必须保持
 显式 opt-in。
 
-console script `metax-model-preflight` 与 `vllm-metax` 指向同一个 CLI。模块入口
-`python -m metax_model_preflight` 也必须保持可用。
+公开 console script 是 `metax-model-preflight`。`vllm-metax doctor` 仅作为可能的
+上游集成名称讨论，不是当前官方入口。模块入口 `python -m metax_model_preflight`
+也必须保持可用。
 
 ## 依赖
 

@@ -38,8 +38,8 @@ METAX_PREFLIGHT_GPU_CAPABILITIES=/path/to/reviewed-capability.json \
 ```
 
 `METAX_PREFLIGHT_GPU_TP_SIZE` 默认是 `1`，`METAX_PREFLIGHT_GPU_TIMEOUT` 默认是
-`1800` 秒。测试要求最终 decision 以及 initialization、weight load、prefill、decode
-四个 runtime phase 都为 `PASS`。
+`1800` 秒。测试要求 `decision.final_decision` 为 `OBSERVED_RUNTIME_PASS`，并且
+initialization、weight load、prefill、decode 四个 runtime phase 都为 `PASS`。
 
 缺少或错误设置门禁时，脚本以非零状态退出，并且不会：
 
@@ -52,7 +52,7 @@ METAX_PREFLIGHT_GPU_CAPABILITIES=/path/to/reviewed-capability.json \
 包装器固定调用：
 
 ```text
-vllm-metax doctor MODEL --output-dir DIR --probe-hardware --run-runtime
+metax-model-preflight doctor MODEL --output-dir DIR --probe-hardware --run-runtime
 ```
 
 用户提供的额外 doctor 参数会继续传递，但包装器拒绝重复指定它管理的
@@ -126,10 +126,11 @@ prefill/decode，因此工具保存四步状态和两组真实组合耗时；不
 
 ## 结果判读
 
-- 最终 `PASS` 要求模型身份、关键静态事实、当前环境和完整 runtime 形成闭环，并有可信
-  capability 正向证据，或由同一精确模型/环境组合的 runtime 直接证明本次最小运行；
+- `OBSERVED_RUNTIME_PASS` 要求模型身份、关键静态事实、当前环境和完整 runtime
+  形成闭环；它只证明同一精确模型、环境和参数完成了本次最小运行；
 - 明确的模型损坏或权威不支持项可以在加载前产生 `FAIL`；
-- provisional capability 不足以产生最终兼容 `PASS`；
+- provisional capability 不足以独立产生 `SUPPORTED` 或
+  `OBSERVED_RUNTIME_PASS`；
 - OOM 可能是当前设备数量、显存或运行参数问题，报告应说明范围，不能自动推断模型
   在所有 C500 环境均不支持；
 - 单次吞吐仅作为本次证据，不作为普遍性能结论。

@@ -40,7 +40,7 @@ class CliTests(unittest.TestCase):
                 )
             self.assertEqual(exit_code, 3)
             self.assertTrue((output / "report.json").is_file())
-            self.assertIn("Verdict:       UNKNOWN", stdout.getvalue())
+            self.assertIn("Final decision: UNKNOWN", stdout.getvalue())
 
     def test_missing_model_is_unknown_not_traceback(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

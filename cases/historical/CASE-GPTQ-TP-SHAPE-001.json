@@ -48,7 +48,7 @@
     "network_required": false,
     "timeout_seconds": 1800,
     "arguments": [
-      "vllm-metax",
+      "metax-model-preflight",
       "doctor",
       "<MODEL>",
       "--probe-hardware",

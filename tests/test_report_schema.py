@@ -62,6 +62,20 @@ class PublicReportSchemaTests(unittest.TestCase):
             self.assert_schema_valid(result.report)
             self.assert_schema_valid(persisted)
             self.assertEqual(persisted, dict(result.report))
+            self.assertEqual(
+                persisted["assessment"],
+                {
+                    "static_model": "PASS",
+                    "environment_match": "UNKNOWN",
+                    "capability_match": "UNDECLARED",
+                    "runtime_smoke_eager": "NOT_RUN",
+                    "runtime_default_path": "NOT_RUN",
+                },
+            )
+            self.assertEqual(
+                persisted["decision"]["final_decision"],
+                "UNKNOWN",
+            )
             self.assertEqual(result.report.get("model"), persisted["model"])
             self.assertEqual(
                 set(persisted["stages"]),
@@ -84,7 +98,7 @@ class PublicReportSchemaTests(unittest.TestCase):
             self.assertTrue(evidence_refs)
             self.assertLessEqual(evidence_refs, artifact_ids)
             rendered = render_text_report(persisted)
-            self.assertIn("Verdict:       UNKNOWN", rendered)
+            self.assertIn("Final decision: UNKNOWN", rendered)
             self.assertIn("static_model", rendered)
             self.assertEqual(
                 (output / "report.txt").read_text(encoding="utf-8"),
@@ -188,6 +202,11 @@ class PublicReportSchemaTests(unittest.TestCase):
 
         complete = adapt(deepcopy(complete_result))
         self.assertEqual(complete["stages"]["runtime"]["status"], "PASS")
+        self.assertEqual(
+            complete["decision"]["final_decision"],
+            "OBSERVED_RUNTIME_PASS",
+        )
+        self.assertIsNone(complete["decision"]["deployable"])
         self.assertEqual(
             {
                 check["name"]: check["status"]

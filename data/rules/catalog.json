@@ -487,20 +487,24 @@
         "awq"
       ],
       "input_fields": [
+        "request.options.tensor_parallel_size",
         "model.config_summary",
+        "model.architecture",
         "model.quantization.bits",
         "model.quantization.group_size",
         "model.tensor_inventory.shapes",
+        "environment.software_components.vllm",
         "format_contract.shape_invariants"
       ],
       "decision": {
-        "pass_when": "所有适用层的 packed weight、scale、zero tensor shape 满足已验证格式不变量。",
-        "fail_when": "在格式与模型维度均确定时，任一必需 shape、packing 倍数或分组关系确定性不成立。",
-        "unknown_when": "格式不变量、模型维度或 tensor header 不完整，无法进行确定性计算。"
+        "pass_when": "所有适用层的 packed weight、scale、zero tensor shape 满足已验证格式不变量；目标 TP 大于 1 时，还必须由适用于精确 vLLM 版本、架构和 row-parallel layout 的契约完整证明分区整除关系。",
+        "fail_when": "在格式与模型维度均确定时，任一必需 shape、packing 倍数或分组关系确定性不成立；或在稳定 vLLM 0.17.x、GPTQ、明确 Qwen2/Qwen2.5 o_proj/down_proj 完整布局下，input_size_per_partition 对 group_size 存在非零余数。",
+        "unknown_when": "格式不变量、模型维度或 tensor header 不完整；目标 TP、vLLM 版本、Qwen 架构、row-parallel 命名/层覆盖任一不能精确证明；或目标版本不在已验证的稳定 vLLM 0.17.x 范围。"
       },
       "remediation": [
         "检查权重分片完整性及 config hidden/intermediate dimensions。",
         "确认 bits、group size 与量化生成器版本。",
+        "对于已证实的 GPTQ 分区不整除，降低 tensor_parallel_size 或使用 TP-compatible checkpoint。",
         "重新获取正确权重；本工具不修改模型。"
       ],
       "data_source_requirements": [
@@ -514,6 +518,23 @@
         },
         {
           "fact": "量化格式 shape 不变量",
+          "accepted_authorities": [
+            "official",
+            "verified"
+          ],
+          "must_be_exhaustive_for_negative": true,
+          "missing_result": "UNKNOWN"
+        },
+        {
+          "fact": "目标 tensor_parallel_size 与当前 vLLM 版本",
+          "accepted_authorities": [
+            "observed"
+          ],
+          "must_be_exhaustive_for_negative": true,
+          "missing_result": "UNKNOWN"
+        },
+        {
+          "fact": "vLLM 0.17 GPTQ row-parallel input partition 契约及 Qwen2 层映射",
           "accepted_authorities": [
             "official",
             "verified"

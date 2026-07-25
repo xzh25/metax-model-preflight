@@ -1,25 +1,34 @@
 # MetaX Model Preflight
 
+> **Experimental and unofficial.** Results apply only to the exact model,
+> software stack, hardware, and parameters recorded in the report. A successful
+> smoke test is not a production deployment guarantee.
+
 MetaX Model Preflight 是面向 MetaX C500 的模型部署预检工具。它在完整部署之前检查
 模型结构、量化参数、软件栈、硬件环境和机器可读的 kernel 能力，并把检查过程保存为
 可复现的证据报告。
 
-项目当前处于首期开发阶段，优先覆盖 safetensors 格式的 GPTQ、AWQ 模型。默认命令只
-走 CPU 安全路径：不会探测 GPU、不会初始化 vLLM，也不会因为缺少 GPU 而把结果误判为
-成功。
+这是实验性工具，不是 MetaX、vLLM-MetaX、mcoplib 或 kernel 团队发布的官方兼容性
+认证。默认命令只走 CPU 安全路径：不会探测 GPU、不会初始化 vLLM，也不会因为缺少 GPU
+而把结果误判为成功。
 
-## 三态结论
+当前公开命令是 `metax-model-preflight`。`vllm-metax doctor` 仅是可能与上游讨论的
+集成入口名称，不是 vLLM-MetaX 已提供的官方命令。
 
-每个检查阶段和最终报告都使用同一组三态：
+## 分层结论
 
-| 状态 | 含义 |
+规则和内部阶段继续使用严格的 `PASS / FAIL / UNKNOWN`。公开报告另外给出：
+
+| 字段 | 状态 |
 | --- | --- |
-| `PASS` | 当前精确模型与环境的证据已经闭环：由可信能力正向声明和运行验证共同确认，或由同一精确组合的完整 runtime 直接证明 |
-| `FAIL` | 已有明确证据证明模型、环境或能力组合不兼容 |
-| `UNKNOWN` | 证据不足、能力清单不权威、检查未执行，或当前环境无法确认 |
+| `static_model`、`environment_match` | `PASS / FAIL / UNKNOWN` |
+| `capability_match` | `SUPPORTED / UNSUPPORTED / UNDECLARED` |
+| `runtime_smoke_eager`、`runtime_default_path` | `PASS / FAIL / UNKNOWN / NOT_RUN` |
+| `final_decision` | `BLOCKED / UNKNOWN / NO_KNOWN_BLOCKER / OBSERVED_RUNTIME_PASS` |
 
-`UNKNOWN` 不是失败，也绝不能被提升为 `PASS`。例如，CPU 阶段没有运行 C500 最小推理，
-或者只使用仓库中的 provisional 能力占位文件时，整体结果通常应保持 `UNKNOWN`。
+`NO_KNOWN_BLOCKER` 只表示已执行检查没有发现确定阻断；`OBSERVED_RUNTIME_PASS` 只表示
+报告记录的精确组合完成了限定 runtime。两者都不是生产部署认证。缺失、冲突、未分类或
+不可信的证据保持 `UNKNOWN`。
 
 ## 快速开始：CPU 阶段
 
@@ -28,7 +37,7 @@ MetaX Model Preflight 是面向 MetaX C500 的模型部署预检工具。它在�
 ```bash
 ./scripts/bootstrap_cpu.sh
 source .venv/bin/activate
-vllm-metax doctor /path/to/model \
+metax-model-preflight doctor /path/to/model \
   --output-dir artifacts/cpu/example
 ```
 
@@ -42,7 +51,7 @@ python -m metax_model_preflight doctor /path/to/model \
 指定能力清单：
 
 ```bash
-vllm-metax doctor /path/to/model \
+metax-model-preflight doctor /path/to/model \
   --capabilities data/capabilities/c500-provisional.json \
   --output-dir artifacts/cpu/example-with-capabilities
 ```
@@ -64,7 +73,7 @@ CPU 阶段的停止点是：
 1. 开发依赖安装完成；
 2. lint、CPU 测试和 CLI smoke 通过；
 3. 模型静态扫描能够生成证据目录；
-4. runtime 阶段明确记录为未执行或 `UNKNOWN`；
+4. 未执行的 runtime 路径明确记录为 `NOT_RUN`；
 5. 停止操作，等待 C500 GPU 被显式启动。
 
 详细步骤见 [CPU 工作流](docs/cpu-workflow.md)。
@@ -74,7 +83,7 @@ CPU 阶段的停止点是：
 证据目录可以在之后重新检查：
 
 ```bash
-vllm-metax check-report artifacts/cpu/example/report.json
+metax-model-preflight check-report artifacts/cpu/example/report.json
 ```
 
 工具会从公开报告的 `model.source`、`capability.snapshot_artifact` 和保留的内部来源定位原
@@ -82,7 +91,7 @@ vllm-metax check-report artifacts/cpu/example/report.json
 `manifest.json` 中每个证据文件的大小与 SHA-256。路径已经移动时可显式覆盖：
 
 ```bash
-vllm-metax check-report artifacts/cpu/example/report.json \
+metax-model-preflight check-report artifacts/cpu/example/report.json \
   --model /new/path/to/model \
   --capabilities /new/path/to/capability.json
 ```
@@ -95,14 +104,14 @@ vllm-metax check-report artifacts/cpu/example/report.json \
 | `STALE` | 2 | 至少一项已有的模型、环境、能力、规则或工具指纹发生变化 |
 | `UNKNOWN` | 3 | 报告或当前对象缺少可比较证据 |
 
-报告有效性和部署结论是两套不同状态：`VALID` 的报告仍然可以记录 `FAIL` 或 `UNKNOWN`。
-schema 非法、manifest 缺失或证据摘要不一致时固定返回 `UNKNOWN`，不会把被改写的报告
-标成有效。
+报告有效性和 `final_decision` 是两套不同状态：`VALID` 的报告仍然可以记录
+`BLOCKED` 或 `UNKNOWN`。schema 非法、manifest 缺失或证据摘要不一致时固定返回
+`UNKNOWN`，不会把被改写的报告标成有效。
 
 若原报告使用了 `--probe-hardware`，复核时也必须显式传入该选项：
 
 ```bash
-vllm-metax check-report artifacts/gpu/example/report.json --probe-hardware
+metax-model-preflight check-report artifacts/gpu/example/report.json --probe-hardware
 ```
 
 省略时工具不会调用 `mx-smi`，当前硬件指纹因缺少可比证据返回 `UNKNOWN`，不会把“未探测”
@@ -114,7 +123,7 @@ vllm-metax check-report artifacts/gpu/example/report.json --probe-hardware
 完整证据目录，不能只相信 case 中预填的 PASS：
 
 ```bash
-vllm-metax evaluate-cases \
+metax-model-preflight evaluate-cases \
   --cases-dir cases \
   --artifacts-dir artifacts
 ```
@@ -167,15 +176,17 @@ METAX_PREFLIGHT_ENABLE_GPU=1 \
 
 | 路径 | 职责 | 边界 |
 | --- | --- | --- |
-| `src/` | 可安装的 `metax_model_preflight` Python 包，包括 CLI、三态模型、静态扫描、MetaX 环境、规则、runtime 和报告 | 不保存一次性实验脚本、模型权重或远端凭据 |
+| `src/` | 可安装的 `metax_model_preflight` Python 包，包括 CLI、分层评估、静态扫描、MetaX 环境、规则、runtime 和报告 | 不保存一次性实验脚本、模型权重或远端凭据 |
 | `tests/` | CPU 单元、schema contract、小型集成、历史回归和显式 C500 GPU 测试 | GPU 测试必须有 marker 和门禁；大模型不作为 fixture 提交 |
 | `data/` | 工具读取的版本化 capability manifest，包括 provisional 占位和 exact observed 观测 | observed 也不是官方或穷举支持矩阵，未覆盖组合保持 `UNKNOWN` |
 | `schemas/` | capability、evidence report 和 regression case 的 JSON Schema | 是公开数据契约；不兼容修改必须升级版本 |
 | `docs/` | 架构、CPU/GPU 流程、开发、数据契约和远端 runbook | 长期有效的说明放这里，不堆叠原始终端日志 |
-| `scripts/` | 仓库内的高层入口：CPU 环境搭建、CPU 检查、显式 GPU 验证 | 默认本机、窄范围且可重复；GPU 脚本必须显式解锁 |
+| `scripts/` | 仓库内的高层入口：CPU 环境搭建、CPU 检查、显式 GPU 验证和远端 A/B 基线 | 默认本机、窄范围且可重复；GPU 脚本必须显式解锁 |
 | `tools/` | 面向维护者的辅助工具，目前 `tools/remote/` 负责默认 dry-run 的 SSH/传输编排 | 不绕过 SSH host-key，不内置密码、主机或 root 登录信息 |
 | `constraints/` | CPU 开发和官方 MetaX runtime 的 pip 兼容边界 | 不是 lockfile；不接管官方 torch、vLLM、triton、mcoplib |
 | `cases/` | 历史失败与 observed known-good 的脱敏 manifest、期望 finding、证据 digest 和来源索引 | 不提交受限数据、完整权重、原始私信或不可复核的传闻 |
+| `examples/` | 可由标准库生成的小型合成 fixture 和脱敏示例报告 | 不包含第三方模型权重或私有环境信息 |
+| `.github/` | CPU CI、Issue 表单和仓库协作配置 | 不保存本机配置、凭据或运行产物 |
 | `MetaX_Model_Preflight_项目说明书.md` | 项目成立依据、首期范围、验收条件和停止投入条件 | 保留为原始需求基线；实现细节以代码、schema 和版本化文档为准 |
 | `pyproject.toml` | 包元数据、依赖、console entry point、pytest marker 和 ruff 配置 | 新的运行依赖与入口必须先在这里声明 |
 | `README.md` | 首次进入仓库的起点和操作地图 | 保持简洁；细节链接到对应 runbook |
@@ -186,14 +197,18 @@ METAX_PREFLIGHT_ENABLE_GPU=1 \
 - 架构边界：[docs/architecture.md](docs/architecture.md)
 - CPU 前期搭建：[docs/cpu-workflow.md](docs/cpu-workflow.md)
 - C500 实测：[docs/gpu-validation.md](docs/gpu-validation.md)
+- 官方环境采集适配：[docs/environment-collector-adapter.md](docs/environment-collector-adapter.md)
+- Preflight / 直接 vLLM A/B 基线：[docs/ab-benchmark.md](docs/ab-benchmark.md)
 - 2026-07-25 实测矩阵：[docs/validation-results-20260725.md](docs/validation-results-20260725.md)
 - 开发与测试：[docs/development.md](docs/development.md)
+- 贡献指南：[CONTRIBUTING.md](CONTRIBUTING.md)
+- 安全报告：[SECURITY.md](SECURITY.md)
+- CPU 合成样例：[examples/README.md](examples/README.md)
 - 远端同步与默认 dry-run：`docs/remote-workflow.md`
 - 回归案例与观测索引：[cases/README.md](cases/README.md)
 - 2026-07-25 exact C500 观测能力：`data/capabilities/c500-observed-20260725.json`
 
-参考工作区 `/home/xzh/vLLM-metax比赛-2` 使用“上游源码、参赛材料、执行记录、日志、远端
-快照”分区，追溯性很好；本项目只吸收这种职责分离：
+本项目工作区使用“源码、执行记录、轻量日志和远端恢复索引”分区：
 
 - 不在仓库内嵌套 vLLM-MetaX 或其他上游 Git 仓库，开发时使用仓库外的独立 checkout /
   git worktree；

@@ -76,7 +76,7 @@
     "network_required": false,
     "timeout_seconds": 600,
     "arguments": [
-      "vllm-metax",
+      "metax-model-preflight",
       "doctor",
       "<PINNED_MODEL_SNAPSHOT>",
       "--probe-hardware",

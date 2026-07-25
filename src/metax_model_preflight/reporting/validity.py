@@ -17,7 +17,7 @@ from ..metax.environment import collect_environment
 from ..util import relative_manifest, sha256_file, sha256_json
 from .schema_adapter import environment_fingerprints
 
-RULE_CATALOG_VERSION = "2026.07.1"
+RULE_CATALOG_VERSION = "2026.07.2"
 _SHA256 = re.compile(r"^[A-Fa-f0-9]{64}$")
 
 

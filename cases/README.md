@@ -78,7 +78,7 @@ still run.
 To replay the historical detector and verify the retained known-good evidence:
 
 ```bash
-vllm-metax evaluate-cases --cases-dir cases --artifacts-dir artifacts
+metax-model-preflight evaluate-cases --cases-dir cases --artifacts-dir artifacts
 ```
 
 Without `--artifacts-dir`, known-good observations are intentionally

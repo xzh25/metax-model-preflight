@@ -36,6 +36,7 @@ def _internal_report(report: Mapping[str, Any]) -> dict[str, Any]:
 
 def _render_public(report: Mapping[str, Any]) -> str:
     decision = _mapping(report.get("decision"))
+    assessment = _mapping(report.get("assessment"))
     request = _mapping(report.get("request"))
     options = _mapping(request.get("options"))
     model = _mapping(report.get("model"))
@@ -78,7 +79,9 @@ def _render_public(report: Mapping[str, Any]) -> str:
     lines = [
         "MetaX Model Preflight",
         "=" * 72,
-        f"Verdict:       {_value(decision.get('status'))}",
+        f"Final decision: {_value(decision.get('final_decision') or decision.get('status'))}",
+        f"Legacy status:  {_value(decision.get('status'))}",
+        f"Production use: {'blocked' if decision.get('deployable') is False else 'not certified'}",
         f"Summary:       {_value(decision.get('summary'))}",
         f"Report ID:     {_value(report.get('report_id'))}",
         f"Generated:     {_value(report.get('generated_at'))}",
@@ -112,6 +115,15 @@ def _render_public(report: Mapping[str, Any]) -> str:
         "Stage results",
         "-" * 72,
     ]
+    for name in (
+        "static_model",
+        "environment_match",
+        "capability_match",
+        "runtime_smoke_eager",
+        "runtime_default_path",
+    ):
+        lines.append(f"[{_value(assessment.get(name)):11}] {name}")
+    lines.append("")
     public_stages = _mapping(report.get("stages"))
     for name in ("static_model", "environment", "capability_match", "runtime"):
         stage = _mapping(public_stages.get(name))

@@ -1,6 +1,7 @@
-# PASS / FAIL / UNKNOWN 判定语义
+# 分层状态与最终判定语义
 
-本文定义 MetaX Model Preflight 首期的三态判定契约。它同时适用于单条规则、检查阶段和最终部署结论。
+规则和内部阶段继续使用严格三态；公开评估层使用与证据强度相匹配的专用状态，避免把
+“未发现阻断”或一次限定 runtime 写成生产可部署。
 
 ## 1. 三种状态
 
@@ -87,68 +88,54 @@ authority。未生效或已过期的 manifest，以及只有内部说明而无�
 - capability/source 引用；
 - 可操作修复建议。
 
-## 4. 阶段级判定
+## 4. 内部阶段与公开评估
 
-报告固定记录四个阶段：
-
-1. `static_model`
-2. `environment`
-3. `capability_match`
-4. `runtime`
-
-通常按以下方式聚合：
+内部阶段仍按以下方式聚合：
 
 - 任一适用规则为确定性 FAIL，则阶段 FAIL；
 - 没有 FAIL，且所有必需规则均 PASS，则阶段 PASS；
 - 其他情况为 UNKNOWN。
 
-runtime 阶段包含：
+公开报告的 `assessment` 使用：
+
+| 字段 | 状态 |
+| --- | --- |
+| `static_model`、`environment_match` | `PASS / FAIL / UNKNOWN` |
+| `capability_match` | `SUPPORTED / UNSUPPORTED / UNDECLARED` |
+| `runtime_smoke_eager`、`runtime_default_path` | `PASS / FAIL / UNKNOWN / NOT_RUN` |
+
+`UNDECLARED` 表示可信能力数据没有声明该精确组合；不是支持，也不是不支持。`NOT_RUN`
+只表示没有执行该 runtime 路径，不能复用另一条路径的结果。
+
+当前 eager smoke 包含：
 
 - 初始化；
 - 最小权重加载；
 - 一次 prefill；
 - 一次 decode。
 
-四步全部成功才是 runtime PASS。任一步没有执行、证据没有落盘或失败无法可靠分类，runtime 都是 UNKNOWN。只有已归入受支持错误类别且证据完整的失败才是 runtime FAIL。
+四步、worker cleanup 和干净进程退出全部成立才是 runtime PASS。证据不完整、超时或
+失败无法可靠分类时保持 UNKNOWN。只有已归入受支持错误类别且证据完整的失败才是 FAIL。
 
-CPU 或 `static-only` 模式下，runtime 必须记录为：
-
-```text
-status = UNKNOWN
-reason_code = runtime.not_run
-```
-
-不得把“未要求 GPU”写成 runtime PASS。
+默认执行路径在实现并真实运行前固定为 `NOT_RUN`，不得复制 eager 结果。
 
 ## 5. 最终判定
 
-基础聚合规则：
+`decision.final_decision` 使用：
 
-1. 发现互相冲突的强证据时，最终状态为 UNKNOWN，`reason_code=evidence.conflict`。
-2. 否则，任一必需阶段存在确定性 FAIL，最终状态为 FAIL。
-3. 没有 FAIL，但仍缺少证明部署所需的必需证据，最终状态为 UNKNOWN。
-4. 只有当前精确模型与环境组合的证据闭环时，最终状态为 PASS。
+| 状态 | 含义 |
+| --- | --- |
+| `BLOCKED` | 存在确定且可复核的阻断 |
+| `UNKNOWN` | 证据缺失、冲突、未分类或不可信 |
+| `NO_KNOWN_BLOCKER` | 已执行检查未发现确定阻断，但未证明可运行 |
+| `OBSERVED_RUNTIME_PASS` | 精确记录的组合完成了限定 runtime |
 
-默认完整模式下，PASS 至少要求：
+强证据冲突优先得到 UNKNOWN。静态、环境、能力或可靠 runtime 阻断得到 BLOCKED。
+只有模型身份、C500 环境和完整 runtime 生命周期闭环时才得到
+OBSERVED_RUNTIME_PASS；它不能外推为同类模型支持或生产部署认证。
 
-- 模型身份和结构指纹完整；
-- 静态检查没有 UNKNOWN 或 FAIL 的关键项；
-- 当前硬件、驱动、MACA、mcoplib、vLLM-MetaX 和 PyTorch 被成功识别；
-- capability 匹配有可信正向证据，或完整 runtime 为同一精确组合提供了直接证据；
-- 初始化、加载、prefill 和 decode 全部成功；
-- 报告证据可定位到本次执行。
-
-完整 runtime PASS 可以证明“该精确模型指纹在该精确环境指纹上完成了最小运行”，即使通用 capability 清单仍是 provisional；它不能被外推为“同类 GPTQ/AWQ 模型均受支持”。
-
-仅静态检查通过时，最终状态必须为 UNKNOWN，而不是 PASS。
-
-最终 `decision.deployable` 与状态保持一致：
-
-| status | deployable |
-|---|---|
-| PASS | `true` |
-| FAIL | `false` |
-| UNKNOWN | `null` |
+`decision.status` 仅保留为旧客户端兼容投影。`decision.deployable=false` 只用于
+BLOCKED；其他结论为 `null`，不再用 `true` 表达生产可部署。
 
 ## 6. 证据冲突
 
@@ -180,7 +167,7 @@ VALID 不代表部署 PASS；它只说明报告仍描述当前比较对象。相
 使用以下命令重新比较持久化报告：
 
 ```bash
-vllm-metax check-report /path/to/evidence/report.json
+metax-model-preflight check-report /path/to/evidence/report.json
 ```
 
 复核会先校验公开 report schema，再核对同目录 `manifest.json` 中所有证据文件的 size

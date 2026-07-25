@@ -59,14 +59,22 @@ class EnvironmentRuleTests(unittest.TestCase):
             "source_ids": [],
         }
 
-    def _finding(self, value: dict[str, Any]):
+    def _finding(
+        self,
+        value: dict[str, Any],
+        *,
+        environment: dict[str, Any] | None = None,
+    ):
         with tempfile.TemporaryDirectory() as directory:
             manifest = Path(directory) / "capability.json"
             write_json(manifest, value)
             profile = load_capabilities(manifest)
             return next(
                 item
-                for item in environment_findings(self._environment(), profile)
+                for item in environment_findings(
+                    environment or self._environment(),
+                    profile,
+                )
                 if item.rule_id == "MXPF-ENV-001"
             )
 
@@ -102,6 +110,33 @@ class EnvironmentRuleTests(unittest.TestCase):
         self.assertEqual(finding.status, Status.PASS)
         self.assertEqual(finding.evidence["versions"], expected)
         self.assertFalse(finding.evidence["component_mismatches"])
+
+    def test_official_collector_mismatch_keeps_environment_unknown(self) -> None:
+        environment = self._environment()
+        environment["official_collector"] = {
+            "status": "COMPLETED",
+            "executed": True,
+            "stdout_sha256": "b" * 64,
+            "verification": {
+                "software.vllm": {
+                    "state": "MISMATCH",
+                    "local": "0.17.0",
+                    "official": "0.18.0",
+                }
+            },
+        }
+
+        finding = self._finding(
+            self._manifest_with_positive_matrix(),
+            environment=environment,
+        )
+
+        self.assertEqual(finding.status, Status.UNKNOWN)
+        self.assertIn("sources disagree", finding.summary)
+        self.assertEqual(
+            finding.evidence["collector_mismatches"][0]["field"],
+            "software.vllm",
+        )
 
     def test_repository_observed_matrix_reads_nested_collector_versions(self) -> None:
         finding = next(
