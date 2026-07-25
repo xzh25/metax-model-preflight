@@ -199,6 +199,7 @@ METAX_PREFLIGHT_ENABLE_GPU=1 \
 - C500 实测：[docs/gpu-validation.md](docs/gpu-validation.md)
 - 官方环境采集适配：[docs/environment-collector-adapter.md](docs/environment-collector-adapter.md)
 - Preflight / 直接 vLLM A/B 基线：[docs/ab-benchmark.md](docs/ab-benchmark.md)
+- 2026-07-26 价值验证基线：[docs/价值验证基线-20260726.md](docs/价值验证基线-20260726.md)
 - 2026-07-25 实测矩阵：[docs/validation-results-20260725.md](docs/validation-results-20260725.md)
 - 开发与测试：[docs/development.md](docs/development.md)
 - 贡献指南：[CONTRIBUTING.md](CONTRIBUTING.md)
