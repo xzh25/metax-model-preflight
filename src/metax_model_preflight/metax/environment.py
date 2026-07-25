@@ -225,7 +225,7 @@ def collect_environment(*, probe_hardware: bool = False) -> dict[str, Any]:
     hardware: dict[str, Any] = {
         "probe_requested": probe_hardware,
         "probe_executed": False,
-        "mx_smi_path": shutil.which("mx-smi"),
+        "mx_smi_path": shutil.which("mx-smi") if probe_hardware else None,
         "attached_gpu_count": None,
         "gpu_models": [],
         "gpu_memory_total_mib": [],

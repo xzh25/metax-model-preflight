@@ -6,6 +6,7 @@ import re
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from examples.create_synthetic_fixture import create_fixture
 from examples.generate_sample_bundle import generate_sample_bundle
@@ -33,7 +34,14 @@ class SyntheticExampleTests(unittest.TestCase):
             )
 
             output = base / "sample-report"
-            generated = generate_sample_bundle(first_model, output)
+            with patch(
+                "metax_model_preflight.metax.environment._read_maca_version",
+                return_value={
+                    "version": "3.5.3.20",
+                    "source": "/opt/maca/Version.txt",
+                },
+            ):
+                generated = generate_sample_bundle(first_model, output)
             self.assertEqual(generated["validation"]["status"], "VALID")
             self.assertFalse(generated["validation"]["schema_errors"])
             self.assertFalse(generated["validation"]["integrity_errors"])
@@ -60,6 +68,8 @@ class SyntheticExampleTests(unittest.TestCase):
             ):
                 if forbidden:
                     self.assertNotIn(forbidden, text)
+            self.assertNotIn("/opt/maca/Version.txt", text)
+            self.assertIn("<machine-path>", text)
             self.assertIsNone(_CREDENTIAL_TOKEN.search(text))
 
     def test_committed_bundle_has_valid_schema_and_integrity(self) -> None:

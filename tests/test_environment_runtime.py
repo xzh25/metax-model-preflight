@@ -20,12 +20,14 @@ from metax_model_preflight.runtime.worker import main as worker_main
 
 
 class EnvironmentRuntimeTests(unittest.TestCase):
+    @patch("metax_model_preflight.metax.environment.shutil.which")
     @patch("metax_model_preflight.metax.environment.run_official_collector")
     @patch("metax_model_preflight.metax.environment._run")
     def test_cpu_default_never_executes_mx_smi(
         self,
         run,
         official_collector,
+        which,
     ) -> None:
         with patch.dict(
             "os.environ",
@@ -36,7 +38,9 @@ class EnvironmentRuntimeTests(unittest.TestCase):
 
         run.assert_not_called()
         official_collector.assert_not_called()
+        which.assert_not_called()
         self.assertFalse(environment["hardware"]["probe_executed"])
+        self.assertIsNone(environment["hardware"]["mx_smi_path"])
         self.assertNotIn("official_collector", environment)
 
     @patch("metax_model_preflight.metax.environment.run_official_collector")
