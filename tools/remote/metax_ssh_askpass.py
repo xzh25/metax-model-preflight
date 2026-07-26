@@ -7,8 +7,8 @@ import os
 import sys
 
 from remote_transport import (
-    ConfigurationError,
     _ASKPASS_SECRET_ENV,
+    ConfigurationError,
     password_for_askpass,
 )
 
@@ -27,4 +27,3 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-

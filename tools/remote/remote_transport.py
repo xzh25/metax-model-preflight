@@ -17,10 +17,10 @@ import signal
 import stat
 import subprocess
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
+from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Sequence
 
 
 SECRET_FILE_ENV = "METAX_PREFLIGHT_SECRET_FILE"
@@ -580,17 +580,13 @@ def run_or_preview(
     try:
         return_code = process.wait(timeout=settings.command_timeout)
     except subprocess.TimeoutExpired:
-        try:
+        with suppress(ProcessLookupError):
             os.killpg(process.pid, signal.SIGTERM)
-        except ProcessLookupError:
-            pass
         try:
             process.wait(timeout=3)
         except subprocess.TimeoutExpired:
-            try:
+            with suppress(ProcessLookupError):
                 os.killpg(process.pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
             process.wait()
         _error(
             f"{operation} timed out after {settings.command_timeout:g} seconds "
