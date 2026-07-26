@@ -1,7 +1,8 @@
 # MetaX 模型部署预检工具项目说明书
 
-> 文档定位：Route B 当前产品范围与验收基线。项目仍处于 `0.1.0.dev0` 阶段；本文不构成
-> MetaX、vLLM-MetaX、mcoplib 或 kernel 团队的兼容性声明。历史实测事实见
+> 文档定位：Route B `v0.1.0` release candidate 的正式产品范围与验收基线；在最终
+> commit 创建 tag 和 GitHub Release 前不视为已经发布。本文不构成 MetaX、
+> vLLM-MetaX、mcoplib 或 kernel 团队的兼容性声明。历史实测事实见
 > [价值验证基线](docs/价值验证基线-20260726.md)，规则边界见
 > [Route B 规则目录](docs/rule-catalog.md)。
 
@@ -31,7 +32,7 @@ metax-model-preflight lint <model> \
 | --- | --- | --- |
 | 通用“模型是否可部署”自动判断 | 停止作为产品承诺 | 缺少独立 holdout 和完整、可信的能力矩阵 |
 | 独立维护 MetaX 兼容性数据库 | 停止建设 | 未取得上游能力维护责任和机器可读官方数据 |
-| 当前样本支持总体识别率、误阻断率和 GPU 成本结论 | `UNKNOWN` | 独立真实失败组合只有 1 个，不能外推 |
+| 当前样本支持总体识别率、误阻断率和 GPU 成本结论 | `UNKNOWN` | 止损审计时只有 1 个独立真实失败组合；后续 release-candidate 矩阵增加 AWQ 精确组合后，样本仍不足以外推 |
 | 确定性 checkpoint 结构 lint | 保留 | 一个 GPTQ TP2 真实故障组合完成过两轮换序 A/B |
 | 环境快照、限定 runtime 和证据整理 | 保留为辅助能力 | 结论只适用于报告记录的精确组合 |
 
@@ -138,13 +139,19 @@ TP1 和 TP>1 都必须取得受覆盖的精确目标版本；目标版本缺失�
 
 ## 8. 已有证据与未证实事项
 
-既有 Qwen2.5 0.5B GPTQ Int4、TP2 故障完成过两轮换序 A/B：静态检查均报告
-`MXPF-WEIGHT-002` 阻断，直接 vLLM 均在量化权重 shape 与 TP 对齐处失败。该事实支持
-“这一个确定性结构矛盾可以提前发现”，但两轮仍是同一个独立失败组合。
+早期 Qwen2.5 0.5B GPTQ Int4、TP2 故障完成过两轮换序 A/B：静态检查均报告
+`MXPF-WEIGHT-002` 阻断，直接 vLLM 均在量化权重 shape 与 TP 对齐处失败。两轮是同一个
+独立失败组合，不能据此估计总体识别率。
 
-早期基线还记录过固定环境下的 Qwen2.5 0.5B GPTQ/AWQ TP1 bounded runtime；这些结果
-仅适用于当时记录的模型 revision、软件、硬件和参数，不能替代当前源码 revision 的重新
-验证，也不能推导其他模型、TP、量化布局或生产负载可用。
+`v0.1.0` release candidate 随后在当前待发布源码上完成远端复核。在记录的 C500、
+vLLM `0.17.0` 软件栈和精确 Qwen2.5 0.5B snapshot 下，GPTQ TP1 与 AWQ TP1 的静态
+lint 均为 `PASS`，相应 bounded direct runtime 均完成；同一 GPTQ/AWQ snapshot 的 TP2
+静态 lint 均为确定性 `FAIL`，相应 bounded direct runtime 也失败。模型 revision、
+环境、参数、命令和 digest 保存在远端新证据目录。
+
+这组结果提供两个 family、两个 TP 设置下的四个精确对应关系，只适用于记录的组合。
+它不能推导其他模型、revision、TP、量化布局、vLLM 版本或生产负载可用，也不能形成
+GPTQ/AWQ 的通用支持矩阵。
 
 目前仍未证实：
 
@@ -174,6 +181,12 @@ TP1 和 TP>1 都必须取得受覆盖的精确目标版本；目标版本缺失�
 8. 文档不得把静态 `PASS`、一次 runtime `PASS` 或小样本指标描述为生产认证。
 
 未完成的验收项必须作为未完成事实记录，不能用规划值代替实测值。
+
+截至 2026-07-26，release candidate 的远端 CPU 门禁结果为 `241 passed`；构建 wheel
+已在脱离源码树的干净虚拟环境完成安装、`pip check`、console/module CLI、包内规则集和
+四份 JSON Schema 的定位与校验。上述 GPTQ/AWQ TP1、TP2 精确 C500 对应实验也已完成。
+尚未完成的发布动作是最终 commit 一致性复核、`v0.1.0` tag、GitHub Release，以及发布后
+从最终制品重新执行最小安装 smoke。
 
 ## 10. 维护与扩展条件
 

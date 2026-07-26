@@ -48,7 +48,8 @@ jobs:
           "${RUNNER_TEMP}/wheel-smoke/bin/python" -m pip check
           cd "${RUNNER_TEMP}"
           "${RUNNER_TEMP}/wheel-smoke/bin/python" \
-            "${GITHUB_WORKSPACE}/scripts/check_installed_distribution.py"
+            "${GITHUB_WORKSPACE}/scripts/check_installed_distribution.py" \
+            --source-root "${GITHUB_WORKSPACE}"
           "${RUNNER_TEMP}/wheel-smoke/bin/metax-model-preflight" --help
           "${RUNNER_TEMP}/wheel-smoke/bin/metax-model-preflight" lint --help
           "${RUNNER_TEMP}/wheel-smoke/bin/metax-model-preflight" doctor --help

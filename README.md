@@ -9,16 +9,18 @@
 
 ## 安装
 
-要求 Python 3.10 或更高版本：
+要求 Python 3.10 或更高版本。`v0.1.0` 从固定 tag 安装，不依赖 PyPI：
 
 ```bash
-git clone https://github.com/xzh25/metax-model-preflight.git
+git clone --branch v0.1.0 --depth 1 \
+  https://github.com/xzh25/metax-model-preflight.git
 cd metax-model-preflight
 python -m pip install .
 ```
 
-开发依赖使用 `python -m pip install -e ".[dev]"`。MetaX runtime、vLLM-MetaX、torch 和
-mcoplib 不属于静态 lint 的依赖。
+需要参与开发时再从 `main` 建立工作分支，并使用
+`python -m pip install -e ".[dev]"`。MetaX runtime、vLLM-MetaX、torch 和 mcoplib
+不属于静态 lint 的依赖。
 
 ## 最短使用路径
 
@@ -222,6 +224,7 @@ stdout/stderr/traceback，不复制原始日志。它不是通用数据防泄漏
 - [支持材料导出](docs/support-export.md)
 - [CPU 工作流](docs/cpu-workflow.md)
 - [C500 GPU 验证](docs/gpu-validation.md)
+- [Route B 发布验证（2026-07-26）](<docs/Route B发布验证-20260726.md>)
 - [开发与测试](docs/development.md)
 - [项目事实与技术说明](docs/项目亮点与技术说明.md)
 

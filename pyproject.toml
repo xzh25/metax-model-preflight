@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "metax-model-preflight"
-version = "0.1.0.dev0"
+dynamic = ["version"]
 description = "CPU-safe GPTQ/AWQ checkpoint lint and support evidence for vLLM-MetaX"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -21,7 +21,7 @@ keywords = [
   "lint",
 ]
 classifiers = [
-  "Development Status :: 2 - Pre-Alpha",
+  "Development Status :: 3 - Alpha",
   "Environment :: Console",
   "Intended Audience :: Developers",
   "Programming Language :: Python :: 3",
@@ -57,6 +57,9 @@ Source = "https://github.com/xzh25/metax-model-preflight"
 
 [tool.setuptools]
 package-dir = {"" = "src"}
+
+[tool.setuptools.dynamic]
+version = {attr = "metax_model_preflight._version.__version__"}
 
 [tool.setuptools.package-data]
 "metax_model_preflight.data" = ["*.json"]

@@ -1,7 +1,8 @@
 # Route B examples
 
 The synthetic fixture contains no third-party model weights and never probes a
-GPU. Create it from an installed or editable checkout:
+GPU. Its generator is a repository example, not an installed package resource;
+run it only from a source checkout:
 
 ```bash
 python examples/create_synthetic_fixture.py /tmp/mxpf-synthetic-model
@@ -44,7 +45,7 @@ metax-model-preflight check-report examples/sample-report/report.json \
 deployment compatibility. `STALE` on a different software environment can be
 expected. Schema or integrity errors must not be ignored.
 
-To generate a new local evidence sample:
+To generate a new evidence sample from a source checkout:
 
 ```bash
 python examples/generate_sample_bundle.py \

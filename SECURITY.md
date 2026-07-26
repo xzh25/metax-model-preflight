@@ -2,8 +2,15 @@
 
 ## Supported versions
 
-Only the latest commit on `main` is reviewed during the experimental phase.
-No production-support or compatibility guarantee is provided.
+| Version | Security review status |
+| --- | --- |
+| Latest `0.1.x` release | Supported |
+| Latest commit on `main` | Supported development branch |
+| Earlier development snapshots and versions below `0.1` | Not supported |
+
+Security support covers vulnerabilities in this repository. It does not provide
+a production-support SLA or a MetaX, vLLM-MetaX, model, or checkpoint
+compatibility guarantee.
 
 ## Reporting a vulnerability
 

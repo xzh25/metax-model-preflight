@@ -61,17 +61,21 @@ PR 应填写证据边界、验证命令和隐私检查。新的行为应有聚�
 
 ## `v0.1.0` 发布检查
 
-`v0.1.0` 是目标版本；在创建 release 和 tag 前不视为已经发布。
+`v0.1.0` release candidate 已完成下列源码、wheel 与限定 C500 门禁；在最终 commit
+创建 tag 和 GitHub Release 前仍不视为已经发布。
 
-- [ ] Route B 范围与非目标保持明确：GPTQ/AWQ checkpoint lint、环境快照、受限 runtime
+- [x] Route B 范围与非目标保持明确：GPTQ/AWQ checkpoint lint、环境快照、受限 runtime
       验证和脱敏支持证据；
-- [ ] 安装、CLI 帮助、示例和公开 Schema 与待发布 commit 一致；
-- [ ] `scripts/check_cpu.sh` 在源码交付前通过；
-- [ ] 涉及 C500 的变更已在远端显式解锁运行，并保存环境指纹、命令、结果和 digest；
-- [ ] 示例、case 和 capability 声明没有把 `observed` 外推为通用支持；
-- [ ] 未解决的失败和 `UNKNOWN` 已在 release notes 中说明；
-- [ ] 依赖、第三方来源、许可证、隐私和大文件检查完成；
-- [ ] `CHANGELOG.md` 的 Unreleased 内容整理为带日期的 `v0.1.0` 条目；
+- [x] 固定 tag 的源码安装说明、CLI 帮助和四份公开 Schema 已核对；wheel 在源码树外的
+      干净远端虚拟环境完成安装、`pip check`、入口点和 Schema 定位校验；
+- [x] `scripts/check_cpu.sh` 在远端通过，CPU 测试结果为 `241 passed`；
+- [x] GPTQ/AWQ 的精确 TP1 与 TP2 组合已在 C500 远端显式解锁验证，命令、环境、结果和
+      digest 保存在仓库外的新证据目录；
+- [x] 示例、case 和 capability 声明没有把 `observed` 外推为通用支持；
+- [x] 已知范围外事项和 `UNKNOWN` 边界已在 release notes 中说明；
+- [x] 依赖、第三方来源、许可证、隐私和 Git 跟踪文件大小已检查；
+- [x] `CHANGELOG.md` 已形成带日期的 `v0.1.0` 条目；
+- [ ] 最终 release commit 的版本、示例报告和 wheel SHA-256 已完成一致性复核；
 - [ ] 包版本、Git tag 和 GitHub Release 指向同一已验证 commit；
 - [ ] 发布后重新执行最小安装与 CLI smoke，并记录结果。
 
