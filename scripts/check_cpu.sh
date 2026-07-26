@@ -24,7 +24,7 @@ export PYTHONDONTWRITEBYTECODE=1
 cd "${project_root}"
 
 lint_targets=("src")
-for candidate in tests examples scripts; do
+for candidate in tests examples scripts tools; do
   if [[ -d "${candidate}" ]]; then
     lint_targets+=("${candidate}")
   fi

@@ -879,9 +879,10 @@ class ModelInspectorTests(unittest.TestCase):
 
         self.assertEqual(finding.status, Status.UNKNOWN)
         self.assertIn(
-            "does not cover this architecture",
-            finding.evidence["target_tp_partition"]["reason"],
+            "no reviewed checkpoint format contract matches this model",
+            finding.evidence["format_contract"]["reason"],
         )
+        self.assertNotIn("target_tp_partition", finding.evidence)
 
     def test_qwen_tp2_missing_config_dimensions_is_unknown(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -901,10 +902,14 @@ class ModelInspectorTests(unittest.TestCase):
             )
 
         self.assertEqual(finding.status, Status.UNKNOWN)
-        self.assertIn(
-            "verified against config",
-            finding.evidence["target_tp_partition"]["reason"],
+        self.assertTrue(
+            any(
+                "configured projection dimensions are unavailable"
+                in item["reason"]
+                for item in finding.evidence["unsupported_sample"]
+            )
         )
+        self.assertNotIn("target_tp_partition", finding.evidence)
 
     @patch(
         "metax_model_preflight.pipeline.installed_package_versions",

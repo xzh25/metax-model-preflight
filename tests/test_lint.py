@@ -444,7 +444,7 @@ class StaticLintTests(unittest.TestCase):
             if item["rule_id"] == "MXPF-WEIGHT-002"
         )
         self.assertEqual(finding["status"], "UNKNOWN")
-        self.assertIn("outside the reviewed", finding["summary"])
+        self.assertIn("reviewed format contract", finding["summary"])
 
     def test_awq_version_is_not_part_of_the_vllm_static_contract(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

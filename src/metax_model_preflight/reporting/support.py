@@ -121,7 +121,8 @@ _INLINE_CREDENTIAL = re.compile(
     r"\s*[:=]\s*)[^\s&,;]+"
 )
 _COLON_UNIX_PATH = re.compile(
-    r"(?<!https:)(?<!http:)(?<!file:):(/[^\s\"'<>|]+)"
+    r"(?<!https)(?<!http)(?<!file):(/[^\s\"'<>|]+)",
+    re.IGNORECASE,
 )
 _ACRONYM_KEY_BOUNDARY = re.compile(r"([A-Z]+)([A-Z][a-z])")
 _CAMEL_KEY_BOUNDARY = re.compile(r"([a-z0-9])([A-Z])")

@@ -1,7 +1,7 @@
 # Compatibility bounds for the CPU development environment.
 # This is a constraints file, not a lockfile: it does not install packages by itself.
 
-setuptools>=68
+setuptools>=77
 wheel>=0.42
 
 huggingface-hub>=0.23,<2

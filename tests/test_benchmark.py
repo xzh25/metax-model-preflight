@@ -308,11 +308,17 @@ class BenchmarkHarnessTests(unittest.TestCase):
                 "UNKNOWN",
             )
             self.assertEqual(direct["gpu_seconds"]["status"], "UNKNOWN")
+            self.assertFalse(report["comparison_protocol_eligible"])
+            self.assertEqual(report["comparison"]["status"], "UNKNOWN")
+            self.assertIn(
+                "preflight_lint and direct_vllm",
+                report["comparison"]["reason"],
+            )
             self.assertEqual(
                 report["comparison"][
                     "actionable_diagnostic_time_saved_seconds"
                 ]["status"],
-                "OBSERVED",
+                "UNKNOWN",
             )
 
     def test_direct_protocol_errors_never_fall_back_to_pass(self) -> None:
