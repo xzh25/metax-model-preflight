@@ -22,7 +22,6 @@ from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 
-
 SECRET_FILE_ENV = "METAX_PREFLIGHT_SECRET_FILE"
 SSH_COMMAND_ENV = "METAX_PREFLIGHT_SSH_COMMAND"
 KNOWN_HOSTS_ENV = "METAX_PREFLIGHT_KNOWN_HOSTS_FILE"
