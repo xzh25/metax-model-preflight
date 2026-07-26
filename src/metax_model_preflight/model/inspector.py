@@ -162,18 +162,21 @@ def _quant_source_comparison(
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     conflicts: list[dict[str, Any]] = []
     unknowns: list[dict[str, Any]] = []
-    for field in _QUANT_FIELD_ALIASES:
+    for quant_field in _QUANT_FIELD_ALIASES:
         declared = [
-            (str(source["source"]), source["normalized_fields"][field])
+            (
+                str(source["source"]),
+                source["normalized_fields"][quant_field],
+            )
             for source in sources
-            if field in source["normalized_fields"]
+            if quant_field in source["normalized_fields"]
         ]
         for left_index, (left_source, left_value) in enumerate(declared):
             for right_source, right_value in declared[left_index + 1 :]:
-                left_token = _comparison_token(field, left_value)
-                right_token = _comparison_token(field, right_value)
+                left_token = _comparison_token(quant_field, left_value)
+                right_token = _comparison_token(quant_field, right_value)
                 record = {
-                    "field": field,
+                    "field": quant_field,
                     "left_source": left_source,
                     "left_value": left_value,
                     "right_source": right_source,
@@ -329,12 +332,12 @@ def _normalize_quantization(config: dict[str, Any], root: Path) -> dict[str, Any
 
     selected: dict[str, Any] = {}
     selected_field_sources: dict[str, str] = {}
-    for field in _QUANT_FIELD_ALIASES:
+    for quant_field in _QUANT_FIELD_ALIASES:
         for source in sources:
             fields = source["normalized_fields"]
-            if field in fields:
-                selected[field] = fields[field]
-                selected_field_sources[field] = str(source["source"])
+            if quant_field in fields:
+                selected[quant_field] = fields[quant_field]
+                selected_field_sources[quant_field] = str(source["source"])
                 break
     conflicts, comparison_unknowns = _quant_source_comparison(sources)
     comparison_unknowns = [*source_issues, *comparison_unknowns]

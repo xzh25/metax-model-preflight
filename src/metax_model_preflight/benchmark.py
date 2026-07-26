@@ -430,6 +430,7 @@ class _Sampler:
         for current, following in zip(
             integration_samples,
             integration_samples[1:],
+            strict=False,
         ):
             interval_started = max(current.observed_at, started)
             interval_finished = min(following.observed_at, finished)
@@ -963,7 +964,7 @@ def _run_command(
         if spec.result_path is None:
             lint_protocol_error = "lint arm has no result artifact path"
         else:
-            lint_temporary_stream = tempfile.NamedTemporaryFile(
+            lint_temporary_stream = tempfile.NamedTemporaryFile(  # noqa: SIM115
                 mode="w+b",
                 dir=spec.result_path.parent,
                 prefix=f".{spec.result_path.name}.",
