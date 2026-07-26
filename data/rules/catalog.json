@@ -1,9 +1,38 @@
 {
   "schema_version": "1.0.0",
   "catalog_id": "metax-preflight-first-phase",
+  "catalog_version": "2026.07-route-b.1",
   "catalog_authority": "provisional",
   "status_policy": "../../docs/status-semantics.md",
-  "description": "首期 15 条稳定规则契约。规则逻辑可以稳定存在，但任何 MetaX 支持值都必须来自可追溯能力数据，不能由本目录臆造。",
+  "description": "兼容保留的首期规则目录。Route B 仅将 WEIGHT-001/002/003 作为 stable static lint；其余 capability、environment、kernel 和 resource 规则处于 preview，不能表述为稳定支持矩阵。",
+  "lifecycle": {
+    "stable_static": {
+      "rule_ids": [
+        "MXPF-WEIGHT-001",
+        "MXPF-WEIGHT-002",
+        "MXPF-WEIGHT-003"
+      ],
+      "runtime_contract": "../../src/metax_model_preflight/data/route_b_ruleset.v1.json",
+      "meaning": "可依据 checkpoint JSON 与 safetensors header 执行的 Route B 静态规则；0.17.0 至 0.20.0 是源码契约范围，现有真实 C500 runtime 证据仅覆盖 0.17.0。PASS 还要求取得精确且受覆盖的目标 vLLM 版本，并受版本化格式契约和三态语义约束。任何 PASS 只表示静态契约成立，不表示 runtime 或部署认证。"
+    },
+    "preview": {
+      "rule_ids": [
+        "MXPF-MODEL-001",
+        "MXPF-MODEL-002",
+        "MXPF-QUANT-001",
+        "MXPF-QUANT-002",
+        "MXPF-QUANT-003",
+        "MXPF-QUANT-004",
+        "MXPF-QUANT-005",
+        "MXPF-QUANT-006",
+        "MXPF-QUANT-007",
+        "MXPF-ENV-001",
+        "MXPF-KERNEL-001",
+        "MXPF-RESOURCE-001"
+      ],
+      "meaning": "保留旧 ID 和 doctor 兼容性；缺乏可信、穷尽的能力数据时只能产生 UNKNOWN，当前不属于 Route B 稳定 lint 承诺。"
+    }
+  },
   "rules": [
     {
       "rule_id": "MXPF-MODEL-001",
@@ -441,19 +470,22 @@
       ],
       "input_fields": [
         "model.architecture",
+        "model.config.model_type",
+        "model.config.num_hidden_layers",
         "model.quantization.algorithm",
         "model.tensor_inventory.names",
         "model.tensor_inventory.layer_coverage",
         "format_contract.required_tensor_patterns"
       ],
       "decision": {
-        "pass_when": "可信格式契约要求的 tensor 组在所有适用层中完整且无冲突。",
-        "fail_when": "在已确定格式下，必需 tensor 组确定性缺失、重复冲突或层覆盖断裂。",
-        "unknown_when": "架构/格式变体无法识别、格式契约不完整，或 tensor 清单无法读取。"
+        "pass_when": "Qwen2ForCausalLM/model_type=qwen2 的每一声明层均具有七个量化投影，并且每组精确包含小写 qweight、qzeros、scales suffix。",
+        "fail_when": "在已确定的 GPTQ/AWQ canonical 格式下，必需 tensor 确定性缺失、重复冲突或七投影层覆盖断裂。",
+        "unknown_when": "架构/格式变体无法识别，出现别名或大小写变体，非量化权重完整性被询问，格式契约不完整，或 tensor 清单无法读取。"
       },
       "remediation": [
         "检查模型分片是否完整以及 index.json 映射。",
-        "核对量化工具所生成的 tensor 命名版本。",
+        "核对量化工具是否生成精确小写 .qweight/.qzeros/.scales suffix。",
+        "不要把七个量化投影的覆盖结论扩展为 embed、norm、lm_head 等非量化权重完整性结论。",
         "重新获取完整权重；转换或重新量化不由本工具执行。"
       ],
       "data_source_requirements": [
@@ -478,7 +510,7 @@
     },
     {
       "rule_id": "MXPF-WEIGHT-002",
-      "title": "packed tensor shape 一致性",
+      "title": "packed tensor shape 与目标 TP 契约",
       "stage": "static_model",
       "category": "structure_integrity",
       "decision_category": "structural_invariant",
@@ -488,23 +520,25 @@
       ],
       "input_fields": [
         "request.options.tensor_parallel_size",
+        "request.options.target_vllm_version",
         "model.config_summary",
         "model.architecture",
         "model.quantization.bits",
         "model.quantization.group_size",
         "model.tensor_inventory.shapes",
         "environment.software_components.vllm",
-        "format_contract.shape_invariants"
+        "format_contract.shape_invariants",
+        "tp_contract.qwen2-linear-input-partition-v1"
       ],
       "decision": {
-        "pass_when": "所有适用层的 packed weight、scale、zero tensor shape 满足已验证格式不变量；目标 TP 大于 1 时，还必须由适用于精确 vLLM 版本、架构和 row-parallel layout 的契约完整证明分区整除关系。",
-        "fail_when": "在格式与模型维度均确定时，任一必需 shape、packing 倍数或分组关系确定性不成立；或在稳定 vLLM 0.17.x、GPTQ、明确 Qwen2/Qwen2.5 o_proj/down_proj 完整布局下，input_size_per_partition 对 group_size 存在非零余数。",
-        "unknown_when": "格式不变量、模型维度或 tensor header 不完整；目标 TP、vLLM 版本、Qwen 架构、row-parallel 命名/层覆盖任一不能精确证明；或目标版本不在已验证的稳定 vLLM 0.17.x 范围。"
+        "pass_when": "取得精确且受覆盖的 vLLM 0.17.0 至 0.20.0 目标版本，七个量化投影的 packed shape 满足格式不变量；TP1 的 full-input group 和 packed output 成立，或 TP>1 的 row/column input、packed output、attention-head 及 KV partition/replication 全部成立。",
+        "fail_when": "在格式、版本与模型维度均确定时，任一必需 shape、I32 packing 倍数、input group、output packing、attention-head 或 KV partition/replication 约束存在可复核的确定性矛盾。",
+        "unknown_when": "目标版本缺失或未精确命中，格式不变量、模型维度或 tensor header 不完整，Qwen2 七投影覆盖不能证明，或目标版本/量化格式未命中已审阅的版本化契约。"
       },
       "remediation": [
         "检查权重分片完整性及 config hidden/intermediate dimensions。",
-        "确认 bits、group size 与量化生成器版本。",
-        "对于已证实的 GPTQ 分区不整除，降低 tensor_parallel_size 或使用 TP-compatible checkpoint。",
+        "确认目标 vLLM 精确版本、bits、group size、attention/KV heads 与量化生成器版本。",
+        "对于已证实的 GPTQ/AWQ TP 契约矛盾，调整 tensor_parallel_size 或使用 TP-compatible checkpoint。",
         "重新获取正确权重；本工具不修改模型。"
       ],
       "data_source_requirements": [
@@ -534,7 +568,7 @@
           "missing_result": "UNKNOWN"
         },
         {
-          "fact": "vLLM 0.17 GPTQ row-parallel input partition 契约及 Qwen2 层映射",
+          "fact": "qwen2-linear-input-partition-v1：vLLM 0.17.0 至 0.20.0 同版本 upstream GPTQ/AWQ create_weights 与 Qwen2 parallel mapping 的 row/column input、packed output、attention-head、KV partition/replication 静态契约；vLLM-MetaX 通过 adapter 复用这些实现",
           "accepted_authorities": [
             "official",
             "verified"
@@ -557,17 +591,19 @@
       "input_fields": [
         "model.config_summary",
         "model.quantization",
-        "model.tensor_inventory"
+        "model.tensor_inventory",
+        "format_contract.quantization_fields",
+        "format_contract.tensor_dtypes"
       ],
       "decision": {
-        "pass_when": "算法、bits、group size、dtype、层数和关键维度的配置声明均与实际权重证据一致。",
+        "pass_when": "算法、bits、group size、格式字段、dtype、层数和关键维度的配置声明均与实际权重证据一致；GPTQ bits 为 2/4/8 且 desc_act 为 bool，AWQ bits 为 4 且 zero_point 为 bool，AWQ version 不参与契约，二者 qweight/qzeros 为 I32 且 scales 为 F16/BF16/F32。",
         "fail_when": "同一字段存在可复核且无法由格式变体解释的直接矛盾。",
-        "unknown_when": "配置字段缺失、tensor 证据不足或格式变体使字段无法唯一反推。"
+        "unknown_when": "字段类型、bits、dtype 或值属于未审阅变体，GPTQ 的非空 dynamic/modules_in_block_to_quantize/lm_head 或 AWQ 的非空 modules_to_not_convert 尚未建模，checkpoint_format 拼写不在检查器审阅边界，tensor 证据不足，或格式变体使字段无法唯一反推。"
       },
       "remediation": [
         "修复或替换与权重不一致的配置文件。",
         "确保所有分片与模型 revision 来自同一版本。",
-        "不要仅为通过检查而手工猜测量化字段。"
+        "不要仅为通过检查而手工猜测量化字段；检查器识别的 checkpoint_format 拼写不是 upstream 或 MetaX 的穷尽官方枚举。"
       ],
       "data_source_requirements": [
         {
@@ -580,6 +616,15 @@
         },
         {
           "fact": "字段到权重结构的解释契约",
+          "accepted_authorities": [
+            "official",
+            "verified"
+          ],
+          "must_be_exhaustive_for_negative": false,
+          "missing_result": "UNKNOWN"
+        },
+        {
+          "fact": "vLLM-MetaX adapter 与同版本 upstream from_config、get_config_filenames、create_weights 的复用关系",
           "accepted_authorities": [
             "official",
             "verified"

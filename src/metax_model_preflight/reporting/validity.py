@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import re
-import sysconfig
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
@@ -12,39 +11,70 @@ from typing import Any
 from jsonschema import Draft202012Validator, FormatChecker
 
 from .. import __version__
+from ..checks.tp_contracts import RulesetContractError, load_static_ruleset
 from ..metax.capabilities import load_capabilities
 from ..metax.environment import collect_environment
-from ..util import relative_manifest, sha256_file, sha256_json
+from ..model.indexing import (
+    UnsupportedIndexLayoutError,
+    checkpoint_state_manifest,
+    load_safetensors_index,
+    unsupported_weight_paths,
+)
+from ..schema_paths import SchemaResourceError, schema_path
+from ..util import sha256_file, sha256_json
 from .schema_adapter import environment_fingerprints
 
-RULE_CATALOG_VERSION = "2026.07.2"
+_LEGACY_RULE_CATALOG_VERSION = "2026.07.3"
+
+
+def _bound_rule_catalog_version() -> str:
+    try:
+        ruleset = load_static_ruleset()
+    except RulesetContractError:
+        return f"{_LEGACY_RULE_CATALOG_VERSION}+route-b-unavailable"
+    return (
+        f"{_LEGACY_RULE_CATALOG_VERSION}+route-b-"
+        f"{ruleset.version}.sha256.{ruleset.sha256}"
+    )
+
+
+RULE_CATALOG_VERSION = _bound_rule_catalog_version()
 _SHA256 = re.compile(r"^[A-Fa-f0-9]{64}$")
 
 
-def quick_model_state_fingerprint(root: Path) -> str:
-    tracked: list[Path] = []
-    for name in (
-        "config.json",
-        "quantize_config.json",
-        "quant_config.json",
-        "quantization_config.json",
+def quick_model_state_fingerprint(root: Path) -> str | None:
+    """Fingerprint metadata and file state without reading model payloads.
+
+    An invalid or unsafe safetensors index makes the fingerprint untrustworthy,
+    so callers receive ``None`` and preserve ``UNKNOWN`` validity semantics.
+    """
+
+    try:
+        index, indexed_shards = load_safetensors_index(root)
+        disk_shards = {
+            path.relative_to(root).as_posix()
+            for path in root.glob("*.safetensors")
+        }
+        shard_names = indexed_shards or disk_shards
+        weight_paths = [
+            root / name
+            for name in sorted(shard_names)
+            if (root / name).is_file()
+        ]
+        manifest = checkpoint_state_manifest(
+            root,
+            index={key: value for key, value in index.items() if key != "_weight_map"},
+            weight_paths=weight_paths,
+            unsupported_paths=unsupported_weight_paths(root),
+        )
+    except (
+        OSError,
+        UnicodeError,
+        UnsupportedIndexLayoutError,
+        ValueError,
     ):
-        path = root / name
-        if path.is_file():
-            tracked.append(path)
-    indexes = sorted(root.glob("*.safetensors.index.json"))
-    indexed_shards: list[Path] = []
-    if indexes:
-        tracked.append(indexes[0])
-        try:
-            index = json.loads(indexes[0].read_text(encoding="utf-8"))
-            names = sorted(set((index.get("weight_map") or {}).values()))
-            indexed_shards = [root / str(name) for name in names if (root / str(name)).is_file()]
-        except (OSError, ValueError, AttributeError):
-            indexed_shards = []
-    weights = indexed_shards or sorted(root.glob("*.safetensors"))
-    tracked.extend(weights)
-    return sha256_json(relative_manifest(root, tracked))
+        return None
+    return sha256_json(manifest)
 
 
 def validity_keys(
@@ -68,7 +98,11 @@ def validity_keys(
 
 def make_validity(keys: dict[str, Any]) -> dict[str, Any]:
     return {
-        "status": "VALID",
+        "status": (
+            "VALID"
+            if all(value is not None for value in keys.values())
+            else "UNKNOWN"
+        ),
         "keys": keys,
         "fingerprint": sha256_json(keys),
         "invalidated_by": [
@@ -186,18 +220,10 @@ def _capability_path_from_report(
 
 
 def _report_schema_path() -> Path | None:
-    source_tree = Path(__file__).resolve().parents[3] / "schemas" / "report.schema.json"
-    installed = (
-        Path(sysconfig.get_path("data"))
-        / "share"
-        / "metax-model-preflight"
-        / "schemas"
-        / "report.schema.json"
-    )
-    for candidate in (source_tree, installed):
-        if candidate.is_file():
-            return candidate
-    return None
+    try:
+        return schema_path("report.schema.json")
+    except SchemaResourceError:
+        return None
 
 
 def _public_schema_errors(report: Mapping[str, Any]) -> list[str]:

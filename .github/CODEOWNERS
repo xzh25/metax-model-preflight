@@ -1,0 +1,9 @@
+# Default review owner for this small project.
+* @xzh25
+
+# Evidence contracts and safety-sensitive paths remain explicitly visible.
+/schemas/ @xzh25
+/data/capabilities/ @xzh25
+/src/metax_model_preflight/checks/ @xzh25
+/src/metax_model_preflight/runtime/ @xzh25
+/.github/ @xzh25

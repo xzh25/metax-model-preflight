@@ -18,6 +18,7 @@ jobs:
       matrix:
         python-version:
           - "3.10"
+          - "3.11"
           - "3.12"
     env:
       METAX_PREFLIGHT_ENABLE_GPU: "0"
@@ -44,5 +45,14 @@ jobs:
         run: |
           python -m venv "${RUNNER_TEMP}/wheel-smoke"
           "${RUNNER_TEMP}/wheel-smoke/bin/python" -m pip install dist/*.whl
+          "${RUNNER_TEMP}/wheel-smoke/bin/python" -m pip check
           "${RUNNER_TEMP}/wheel-smoke/bin/metax-model-preflight" --help
+          "${RUNNER_TEMP}/wheel-smoke/bin/metax-model-preflight" lint --help
           "${RUNNER_TEMP}/wheel-smoke/bin/metax-model-preflight" doctor --help
+          "${RUNNER_TEMP}/wheel-smoke/bin/metax-model-preflight" export-support --help
+          "${RUNNER_TEMP}/wheel-smoke/bin/python" examples/create_synthetic_fixture.py \
+            "${RUNNER_TEMP}/clean-checkpoint" --profile clean --family gptq
+          "${RUNNER_TEMP}/wheel-smoke/bin/metax-model-preflight" lint \
+            "${RUNNER_TEMP}/clean-checkpoint" \
+            --tensor-parallel-size 2 \
+            --target-vllm-version 0.20.0

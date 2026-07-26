@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import sysconfig
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
@@ -12,6 +11,7 @@ from jsonschema import Draft202012Validator, FormatChecker
 
 from .reporting.validity import _bundle_integrity_errors, _public_schema_errors
 from .runtime.classifier import classify_runtime_error
+from .schema_paths import SchemaResourceError, schema_path
 from .util import detect_build_revision, sha256_file
 
 MIN_FAILURE_RECALL = 0.60
@@ -37,22 +37,12 @@ def _load_object(path: Path) -> dict[str, Any]:
 
 
 def _case_schema_path() -> Path:
-    source_tree = (
-        Path(__file__).resolve().parents[2]
-        / "schemas"
-        / "regression-case.schema.json"
-    )
-    installed = (
-        Path(sysconfig.get_path("data"))
-        / "share"
-        / "metax-model-preflight"
-        / "schemas"
-        / "regression-case.schema.json"
-    )
-    for candidate in (source_tree, installed):
-        if candidate.is_file():
-            return candidate
-    raise ValueError("bundled regression-case.schema.json is unavailable")
+    try:
+        return schema_path("regression-case.schema.json")
+    except SchemaResourceError as exc:
+        raise ValueError(
+            "bundled regression-case.schema.json is unavailable"
+        ) from exc
 
 
 def _schema_errors(

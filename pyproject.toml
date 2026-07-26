@@ -5,12 +5,21 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "metax-model-preflight"
 version = "0.1.0.dev0"
-description = "MetaX C500 model deployment preflight checks for vLLM-MetaX"
+description = "CPU-safe GPTQ/AWQ checkpoint lint and support evidence for vLLM-MetaX"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
-authors = [{name = "MetaX Model Preflight contributors"}]
+authors = [{name = "xzh25"}]
+maintainers = [{name = "xzh25"}]
+keywords = [
+  "metax",
+  "vllm",
+  "checkpoint",
+  "gptq",
+  "awq",
+  "lint",
+]
 classifiers = [
   "Development Status :: 2 - Pre-Alpha",
   "Environment :: Console",
@@ -40,12 +49,22 @@ dev = [
 [project.scripts]
 metax-model-preflight = "metax_model_preflight.cli:main"
 
+[project.urls]
+Homepage = "https://github.com/xzh25/metax-model-preflight"
+Documentation = "https://github.com/xzh25/metax-model-preflight/tree/main/docs"
+Issues = "https://github.com/xzh25/metax-model-preflight/issues"
+Source = "https://github.com/xzh25/metax-model-preflight"
+
 [tool.setuptools]
 package-dir = {"" = "src"}
+
+[tool.setuptools.package-data]
+"metax_model_preflight.data" = ["*.json"]
 
 [tool.setuptools.data-files]
 "share/metax-model-preflight/schemas" = [
   "schemas/capability.schema.json",
+  "schemas/lint-report.schema.json",
   "schemas/regression-case.schema.json",
   "schemas/report.schema.json",
 ]

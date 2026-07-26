@@ -1,175 +1,175 @@
-# 架构说明
+# Route B 架构
 
-## 设计目标
+## 项目边界
 
-MetaX Model Preflight 是部署前的薄检查层，不是推理框架。它把模型静态事实、MetaX
-环境事实、kernel 能力声明和最小运行结果组合成可审计的分层结论：
+MetaX Model Preflight 的主产品是 checkpoint 静态检查器。它在模型进入
+vLLM-MetaX 加载流程前，检查配置、safetensors metadata、量化 tensor 集合及经过审阅的
+目标并行契约。它默认不下载权重，也不转换权重；缺失 snapshot 只有在用户显式允许下载
+时才解析。它不替代 vLLM-MetaX、MetaX runtime 或生产压测。
 
 ```text
-模型解析
-  ↓
-静态结构指纹
-  ↓
-环境采集 + 能力匹配
-  ↓
-可选 C500 最小运行
-  ↓
-分层 assessment + final_decision + 证据包
+checkpoint + 目标 TP/vLLM 版本
+              │
+              ▼
+       lint：静态事实与规则集
+              │
+       text / JSON findings
+              │
+       ┌──────┴────────┐
+       ▼               ▼
+ doctor：高级证据流   export-support：脱敏副本
 ```
 
-默认路径必须能在没有 MetaX GPU、vLLM 和 mcoplib 的 CPU 环境中运行。硬件探测和
-runtime 验证属于显式选择的边界操作。
+主路径不依赖 GPU、torch、vLLM 或 mcoplib。硬件探测和 runtime 只属于显式启用的
+`doctor` 高级路径。
 
-## 核心语义
+## 公开接口
 
-### 分层状态
+主入口：
 
-规则和内部阶段继续使用严格的 `PASS / FAIL / UNKNOWN`。公开 assessment 分别表达
-静态模型、环境匹配、能力匹配、eager smoke 和默认执行路径；最终只使用
-`BLOCKED / UNKNOWN / NO_KNOWN_BLOCKER / OBSERVED_RUNTIME_PASS`。
+```bash
+metax-model-preflight lint MODEL \
+  --tensor-parallel-size N \
+  --target-vllm-version X \
+  --format text
+```
 
-聚合规则不能把“没有发现错误”解释为已可部署。特别是：
+`--format json` 输出同一检查结果的机器可读表示。显式
+`--target-vllm-version` 优先；省略时只通过 distribution metadata 观察已安装版本，
+不导入 vLLM。无论 TP1 还是 TP>1，两种来源都无法提供受支持的稳定版本时，稳定 lint
+不能得到 `PASS`，聚合结论为 `UNKNOWN`。
 
-- static-only 报告的公开 runtime 字段为 `NOT_RUN`；
-- 没有能力清单时 capability 阶段为 `UNKNOWN`；
-- provisional 能力材料不能独立产生 `SUPPORTED` 或 `UNSUPPORTED`；
-- 无法读取某项事实时，除非已经证明输入损坏，否则应保守地返回 `UNKNOWN`。
+高级证据入口：
 
-完整定义见 [分层状态与最终判定语义](status-semantics.md)。
-
-### 阶段
-
-兼容层固定保留四个阶段：
-
-1. `static_model`：模型解析、config、index、shard 和 tensor metadata；
-2. `environment`：主机、软件栈及可选硬件探测；
-3. `capability_match`：模型事实与机器可读能力声明的匹配；
-4. `runtime`：显式解锁后的初始化、prefill 和 decode。
-
-公开 assessment 将 runtime 拆为 `runtime_smoke_eager` 与
-`runtime_default_path`，当前后者未执行时为 `NOT_RUN`。
-
-代码内部还可以使用 resolution、model、capability、environment、runtime、evidence 等
-更细的 stage，但报告适配层必须稳定映射到公开 schema。
-
-## 模块边界
-
-### 领域模型
-
-`src/metax_model_preflight/models.py` 定义 `Status`、`Finding`、`StageResult` 和聚合规则。
-这些类型不依赖 torch、vLLM 或网络库，供所有阶段共享。
-
-### 模型解析与静态检查
-
-`src/metax_model_preflight/model/` 负责：
-
-- 区分本地目录与 Hugging Face 引用；
-- 默认只使用本地目录或已有缓存；
-- 读取 config 与量化声明；
-- 使用 safetensors metadata API 扫描 header，不物化 tensor payload；
-- 核对 index 与实际 shard；
-- 生成模型文件清单、结构指纹和扫描错误。
-
-静态扫描不得执行模型仓库里的 Python 代码，也不应默认启用
-`trust_remote_code`。
-
-### MetaX 环境
-
-`src/metax_model_preflight/metax/environment.py` 使用文件、包 metadata 和受控子进程采集
-环境。CPU 默认下 `probe_hardware=False`：
-
-- 不运行 `mx-smi`；
-- 不导入 torch、vLLM 或 mcoplib；
-- GPU 数量、型号等字段保持未知。
-
-只有 CLI 同时收到显式 GPU 参数时，才允许进入硬件和 runtime 路径。
-
-### 能力清单
-
-`schemas/capability.schema.json` 是能力数据契约，`data/capabilities/` 存放样例或经过审阅
-的实例。能力数据必须携带：
-
-- schema version 和 capability ID；
-- target 型号与拓扑；
-- 量化组合、软件版本、kernel 特性和资源限制；
-- 信息来源、权威等级和生命周期。
-
-`null` 表示未知，不表示不支持。组合能力应表达为完整 profile，不能把分散的 bits、
-group size、dtype 列表做未经证实的笛卡尔积。
-
-### 检查规则
-
-`src/metax_model_preflight/checks/` 负责把模型、环境和能力事实转换为带稳定 rule ID 的
-`Finding`。规则代码不保存某一台机器的硬编码结论；目标相关允许值来自能力清单。
-
-权威能力可以支持硬性 `PASS/FAIL`。provisional 或 observed 数据只能作为提示，不能
-替代官方或 verified 结论。
-
-### Runtime
-
-runtime 适配器是可选依赖层。它应延迟导入 vLLM-MetaX，并依次记录：
-
-1. 后端和设备初始化；
-2. 模型或最小权重加载；
-3. 一次 prefill；
-4. 一次 decode；
-5. 失败阶段、异常类型、耗时和资源信息。
-
-runtime 不负责下载模型、转换权重或修改系统环境。未请求执行时公开状态为 `NOT_RUN`；
-已尝试但证据不完整或无法分类时为 `UNKNOWN`。
-
-### CLI 与报告
-
-公开入口是：
-
-```text
+```bash
 metax-model-preflight doctor MODEL --output-dir DIR
 ```
 
-CPU 默认不探 GPU。GPU 路径额外要求 `--probe-hardware --run-runtime`，本仓库脚本还要求
-环境变量门禁。
+默认 `doctor` 仍不探测 GPU。硬件和最小运行需要显式的
+`--probe-hardware --run-runtime`，runtime 还受
+`METAX_PREFLIGHT_ENABLE_GPU=1` 门禁保护。
 
-`schemas/report.schema.json` 是 JSON 报告的公开契约。文本报告必须从同一报告对象生成，
-不能维护第二份事实源。证据包格式为 `metax-preflight-evidence/1`，至少保留：
+面向公开 Issue 或支持工单的派生入口：
 
-- 脱敏后的有效参数和 argv 数组；
-- 工具版本与源码 revision；
-- 模型、环境和能力指纹；
-- stage、finding 和最终 decision；
-- 原始探测的受限摘要；
-- 报告有效性和失效原因。
+```bash
+metax-model-preflight export-support SOURCE --output-dir DIR
+```
 
-## 依赖方向
+它从既有报告或证据目录生成较小的脱敏副本，不修改原始证据。详见
+[支持材料导出](support-export.md)。
 
-允许的依赖方向是：
+## 状态与生命周期
+
+规则结论严格使用 `PASS / FAIL / UNKNOWN`：
+
+- `PASS`：该规则覆盖的具体静态契约已由完整证据满足；
+- `FAIL`：存在规则覆盖范围内的确定性矛盾；
+- `UNKNOWN`：版本、格式、架构、tensor 覆盖或来源不足。
+
+静态 `PASS` 只证明对应 checkpoint 契约，不代表模型已在 C500 上运行，更不代表生产
+可部署。完整聚合语义见 [状态语义](status-semantics.md)。
+
+Route B 的稳定静态规则仅有：
+
+- `MXPF-WEIGHT-001`：tensor 命名与集合完整性；
+- `MXPF-WEIGHT-002`：packed tensor shape 及目标 TP 契约；
+- `MXPF-WEIGHT-003`：配置与实际权重一致性。
+
+模型能力、量化能力、软件环境、kernel 和资源规则仍为 capability preview。preview
+结论可保留在高级报告中，但不能被描述为 Route B 已稳定支持的硬判定面。
+
+## 静态检查
+
+`model/` 只读取配置、index、shard 列表和 safetensors header，不物化 tensor payload，
+也不执行模型仓库代码。`checks/` 把这些事实转换为稳定 rule ID 的 finding。
+
+目标版本契约由包内
+`src/metax_model_preflight/data/route_b_ruleset.v1.json` 提供，加载器位于
+`checks/tp_contracts.py`。首个规则集覆盖：
+
+- GPTQ 与 AWQ；
+- `Qwen2ForCausalLM` / `model_type=qwen2`；
+- vLLM `0.17.0`、`0.18.0`、`0.19.0`、`0.20.0`；
+- 每层七个量化投影的布局与精确小写 `.qweight/.qzeros/.scales` 后缀；
+- GPTQ bits `2/4/8` 且 `desc_act` 为 bool，AWQ bits `4` 且 `zero_point` 为 bool；
+- AWQ `version` 不参与稳定格式契约；
+- I32 `qweight/qzeros` 与 F16/BF16/F32 `scales`；
+- `qwen2-linear-input-partition-v1` 的输入、输出 packing 和 Qwen2 head 拓扑约束。
+
+七投影布局只核对 `q_proj/k_proj/v_proj/o_proj/gate_proj/up_proj/down_proj` 的量化
+tensor，不检查 `embed_tokens`、norm、`lm_head` 等非量化权重的完整性。别名或大小写
+变体不被自动归一化到稳定命名契约，相关输入保持 `UNKNOWN`。
+
+TP1 和 TP>1 都必须精确选中经过审阅的目标版本契约并取得完整维度证据。TP1 对七个投影
+检查 full-input group 和 packed output；TP>1 进一步按 row/column parallel 布局检查
+input partition、output packing、attention-head 整除及 KV head 的分区或复制关系。
+缺少目标版本、版本未覆盖、架构不适用或 tensor 覆盖不足均返回 `UNKNOWN`。
+
+GPTQ 的非空 `dynamic`、`modules_in_block_to_quantize`、`lm_head`，以及 AWQ 的非空
+`modules_to_not_convert` 尚未进入检查器语义模型，相关 checkpoint 保持 `UNKNOWN`。
+检查器接受的 `checkpoint_format` 拼写只是本项目的审阅边界，不被描述为 upstream 或
+MetaX 的穷尽官方枚举。
+
+官方源码关系表明，vLLM-MetaX 是接入同版本 upstream vLLM 的 adapter 插件，而不是包含
+整套量化实现的 fork；GPTQ/AWQ 的 `from_config`、`get_config_filenames` 和
+`create_weights` 沿用同版本 upstream 实现。规则集据此固定 upstream revision、URI 和
+可核验摘要，并记录 adapter 的版本对应关系。`0.17.0`—`0.20.0` 是静态源码契约范围；
+已有真实 C500 runtime 证据只覆盖 `0.17.0`，不能外推到其余版本。规则集内容发生语义
+变化时必须提升版本，不能用临时 Python 分支扩大适用范围。
+
+## Doctor 与 runtime 边界
+
+`doctor` 组合静态检查、可选环境事实、capability preview 和可选 runtime。GPU 代码只在
+隔离 worker 中延迟导入，父进程负责超时、退出状态和证据收集。
+
+当前最小 runtime 使用 vLLM 的高层接口：
+
+1. `LLM(...)` 返回，证明“引擎初始化与权重加载的组合调用”完成；
+2. `generate(..., max_tokens=2)` 返回并产生足够 token，证明“prefill 与 decode 的组合
+   工作负载”完成；
+3. worker 清理并干净退出，完成进程级生命周期闭环。
+
+高层接口没有提供独立的引擎内部边界计时。因此报告可以记录
+`init_and_load` 和 `prefill_and_decode` 两个组合耗时，不能声称已经分别测得初始化、
+权重加载、prefill 和 decode 耗时。失败只能定位到最后完成的组合阶段；没有额外
+instrumentation 时不得进一步归因。
+
+runtime 未执行时为 `NOT_RUN`；执行证据不完整、超时或无法可靠分类时为 `UNKNOWN`。
+一次成功只适用于该模型、软件、硬件和参数指纹。
+
+## 报告与支持材料
+
+JSON 对象是 text renderer 的事实源。`doctor` 证据包遵循
+`metax-preflight-evidence/1`，包含工具与规则集身份、模型和环境指纹、findings、决定、
+复现参数及完整性信息。
+
+`export-support` 是原始证据的派生视图。默认省略 `extensions.internal`、主机和用户
+身份、绝对路径以及 runtime stdout/stderr/traceback，只保留支持沟通所需的结论、
+稳定技术事实、摘要和来源报告摘要。
+
+## 模块与依赖方向
 
 ```text
 CLI / orchestration
-  ├── reporting
-  ├── runtime adapter（可选、延迟导入）
-  ├── checks
-  ├── metax facts
-  └── model facts
-          ↓
-       domain models / util
+├── reporting
+│   ├── text / JSON
+│   └── support export
+├── runtime adapter（doctor 可选）
+├── checks + packaged ruleset
+├── metax facts / capability preview
+└── model facts
+        ↓
+     domain models / util
 ```
 
-底层领域模型和静态工具不能反向依赖 CLI、报告渲染或 GPU runtime。
-
-## 数据与版本兼容
-
-- schema 使用显式版本；不兼容变更需要新版本；
-- rule ID 一旦进入公开报告，不应静默改变含义；
-- capability 更新应保留 source 和 supersedes 关系；
-- 报告只在模型、环境、能力和工具指纹均匹配时继续有效；
-- 历史案例使用 `schemas/regression-case.schema.json`，不把大模型权重提交进仓库。
+领域模型、静态解析和规则集加载不能依赖 CLI 或 GPU runtime。目标支持数据进入版本化
+规则集或 capability manifest，不能散落在命令处理代码中。
 
 ## 安全边界
 
-- 不记录 token、密码、cookie 和 Authorization header；
-- 不执行模型目录内的代码；
-- 不默认下载网络资源；
-- 不默认探测 GPU；
-- 不修改、删除或移动模型文件；
-- 不自动安装或替换官方 MetaX torch、vLLM、triton、mcoplib；
-- 生成物只写入用户指定或脚本创建的窄范围输出目录。
+- 不默认联网、探测 GPU、加载模型或运行推理；
+- 不执行 checkpoint 内的 Python 代码或默认开启 `trust_remote_code`；
+- 不修改模型文件、系统环境或官方 MetaX 软件栈；
+- 不在公开输出中保留凭据、主机身份、绝对路径或原始私有日志；
+- 不把模型权重和原始 GPU 证据提交到仓库；
+- 只写入用户指定的窄范围目录，已有 support 目录不被覆盖。

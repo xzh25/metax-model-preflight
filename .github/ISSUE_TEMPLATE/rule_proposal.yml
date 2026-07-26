@@ -1,0 +1,81 @@
+name: Rule proposal
+description: Propose or revise an evidence-backed GPTQ/AWQ preflight rule.
+title: "[Rule]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A rule must distinguish deterministic incompatibility from absent
+        evidence. An undocumented observation cannot define general support.
+  - type: input
+    id: rule_id
+    attributes:
+      label: Existing or proposed rule ID
+      description: Leave "new" when no stable ID exists.
+      placeholder: MXPF-... or new
+    validations:
+      required: true
+  - type: dropdown
+    id: scope
+    attributes:
+      label: Rule scope
+      options:
+        - GPTQ checkpoint structure
+        - AWQ checkpoint structure
+        - Quantization parameters
+        - Environment compatibility
+        - Capability declaration
+        - Runtime classification
+    validations:
+      required: true
+  - type: textarea
+    id: claim
+    attributes:
+      label: Exact claim
+      description: Define inputs, applicability, PASS, FAIL, and UNKNOWN boundaries.
+    validations:
+      required: true
+  - type: dropdown
+    id: authority
+    attributes:
+      label: Evidence authority
+      options:
+        - official
+        - verified
+        - observed
+        - provisional
+    validations:
+      required: true
+  - type: dropdown
+    id: coverage
+    attributes:
+      label: Evidence coverage
+      options:
+        - exhaustive
+        - partial
+        - unknown
+    validations:
+      required: true
+  - type: textarea
+    id: provenance
+    attributes:
+      label: Source, applicability, and lifecycle
+      description: Provide a public source or sanitized reference, issuer, exact versions, effective dates, and revision/digest.
+    validations:
+      required: true
+  - type: textarea
+    id: cases
+    attributes:
+      label: Positive, negative, and missing-evidence cases
+      description: Give the smallest sanitized examples and expected verdict for each.
+    validations:
+      required: true
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Evidence checks
+      options:
+        - label: Absence from a partial or unknown list is not treated as FAIL.
+          required: true
+        - label: I removed credentials, host addresses, private paths, restricted data, and raw private logs.
+          required: true

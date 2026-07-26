@@ -1,0 +1,85 @@
+name: Sanitized support evidence
+description: Contribute a reproducible C500 observation or support-case record.
+title: "[Evidence]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Submit only data that may be published under this repository's license.
+        Do not upload model weights, credentials, private tickets, host details,
+        or raw logs. Use digests and controlled external references when needed.
+  - type: input
+    id: revision
+    attributes:
+      label: Project revision
+      description: Exact Git commit SHA or released version used.
+    validations:
+      required: true
+  - type: dropdown
+    id: quantization
+    attributes:
+      label: Quantization
+      options:
+        - GPTQ
+        - AWQ
+        - Other or unknown
+    validations:
+      required: true
+  - type: textarea
+    id: model_identity
+    attributes:
+      label: Sanitized model identity
+      description: Public model ID and revision, or a non-reversible structure/content digest. Do not include a private path.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Exact environment
+      description: C500/card count, driver, MACA, PyTorch, vLLM-MetaX, mcoplib, and relevant parameters.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Minimal sanitized reproduction
+      description: Include argv and timeout. Replace private paths and endpoints.
+      render: shell
+    validations:
+      required: true
+  - type: dropdown
+    id: expected_verdict
+    attributes:
+      label: Proposed evidence classification
+      description: Maintainers verify the final classification against the submitted evidence.
+      options:
+        - PASS - exact recorded check or runtime completed
+        - FAIL - deterministic incompatibility is reproduced
+        - UNKNOWN - evidence is incomplete, conflicting, or unclassified
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Result and smallest relevant excerpt
+      description: Include phases reached, exit status, elapsed time, and only the minimum sanitized error text.
+    validations:
+      required: true
+  - type: textarea
+    id: provenance
+    attributes:
+      label: Provenance and integrity
+      description: State how evidence was collected and provide report/case IDs, artifact digests, and stable public or controlled references.
+    validations:
+      required: true
+  - type: checkboxes
+    id: publication
+    attributes:
+      label: Publication checks
+      options:
+        - label: I am allowed to publish the submitted text and metadata under the repository license.
+          required: true
+        - label: I removed credentials, host addresses, private paths, restricted data, model weights, and raw private logs.
+          required: true
+        - label: I understand that one observed combination does not establish a general support matrix.
+          required: true

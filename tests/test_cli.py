@@ -104,6 +104,40 @@ class CliTests(unittest.TestCase):
             self.assertEqual(exit_code, 3)
             self.assertEqual(json.loads(stdout.getvalue())["status"], "UNKNOWN")
 
+    def test_export_support_command_creates_only_the_public_bundle(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            model = base / "model"
+            model.mkdir()
+            make_quant_model(model)
+            evidence = base / "evidence"
+            with redirect_stdout(StringIO()):
+                main(["doctor", str(model), "--output-dir", str(evidence)])
+
+            support = base / "support"
+            stdout = StringIO()
+            with redirect_stdout(stdout):
+                exit_code = main(
+                    [
+                        "export-support",
+                        str(evidence),
+                        "--output-dir",
+                        str(support),
+                    ]
+                )
+
+            result = json.loads(stdout.getvalue())
+            self.assertEqual(exit_code, 0)
+            self.assertEqual(result["file_count"], 3)
+            self.assertEqual(
+                {path.name for path in support.iterdir()},
+                {"manifest.json", "report.json", "report.txt"},
+            )
+            public_report = json.loads(
+                (support / "report.json").read_text(encoding="utf-8")
+            )
+            self.assertNotIn("internal", public_report["extensions"])
+
     def test_capabilities_command_rejects_unknown_schema_version(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             manifest = Path(directory) / "invalid-capability.json"
