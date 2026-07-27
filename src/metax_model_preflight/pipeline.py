@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import time
 import uuid
 from dataclasses import dataclass
@@ -145,9 +146,9 @@ def _overall_status(stages: list[StageResult]) -> tuple[Status, str]:
 def run_doctor(options: DoctorOptions) -> DoctorResult:
     report_id = new_report_id()
     output_dir = safe_output_dir(options.output_dir)
-    if (output_dir / "report.json").exists() or (output_dir / "manifest.json").exists():
+    if any(output_dir.iterdir()):
         raise ValueError(
-            f"evidence directory already contains a completed run: {output_dir}"
+            f"evidence directory must be new and empty: {output_dir}"
         )
     profile = load_capabilities(options.capability_path)
     capability_snapshot = redact(profile.raw) if profile.raw else None
@@ -221,13 +222,25 @@ def run_doctor(options: DoctorOptions) -> DoctorResult:
                 )
             )
         except Exception as exc:
+            deterministic = isinstance(
+                exc,
+                (json.JSONDecodeError, UnicodeDecodeError, ValueError),
+            ) and not isinstance(exc, OSError)
             finding = Finding(
                 rule_id="MXPF-WEIGHT-003",
-                status=Status.FAIL,
+                status=Status.FAIL if deterministic else Status.UNKNOWN,
                 stage=Stage.MODEL,
-                summary="static model inspection failed",
+                summary=(
+                    "checkpoint metadata is malformed"
+                    if deterministic
+                    else "static model inspection could not be completed"
+                ),
                 details=f"{type(exc).__name__}: {exc}",
-                suggestion="Verify JSON syntax, filesystem permissions, and model completeness.",
+                suggestion=(
+                    "Restore JSON/index metadata from the exact model revision."
+                    if deterministic
+                    else "Check filesystem permissions and CPU inspection dependencies, then retry."
+                ),
             )
             stages.append(
                 _stage(
@@ -235,7 +248,11 @@ def run_doctor(options: DoctorOptions) -> DoctorResult:
                     findings=[finding],
                     required=True,
                     executed=True,
-                    summary="static model inspection failed",
+                    summary=(
+                        "checkpoint metadata is malformed"
+                        if deterministic
+                        else "static model inspection could not be completed"
+                    ),
                     duration_ms=int((time.monotonic() - started) * 1000),
                 )
             )

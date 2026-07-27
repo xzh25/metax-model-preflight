@@ -24,7 +24,7 @@ export PYTHONDONTWRITEBYTECODE=1
 cd "${project_root}"
 
 lint_targets=("src")
-for candidate in tests examples scripts; do
+for candidate in tests examples scripts tools; do
   if [[ -d "${candidate}" ]]; then
     lint_targets+=("${candidate}")
   fi
@@ -46,6 +46,8 @@ fi
 
 echo "Checking CLI entry points without probing hardware"
 "${python_bin}" -m metax_model_preflight --help >/dev/null
+"${python_bin}" -m metax_model_preflight lint --help >/dev/null
 "${python_bin}" -m metax_model_preflight doctor --help >/dev/null
+"${python_bin}" -m metax_model_preflight export-support --help >/dev/null
 
 echo "CPU checks passed. GPU validation was not executed."

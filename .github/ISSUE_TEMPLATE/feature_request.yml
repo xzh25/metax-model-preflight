@@ -1,0 +1,62 @@
+name: Feature request
+description: Propose a bounded addition to the checkpoint-lint or evidence workflow.
+title: "[Feature]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        MetaX Model Preflight is experimental and unofficial. Describe a concrete
+        deployment-preflight problem; broad compatibility claims need evidence.
+        Maintenance is best-effort and has no response or delivery SLA.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Deployment problem
+      description: What pre-deployment decision cannot be made reliably today?
+    validations:
+      required: true
+  - type: textarea
+    id: current_workflow
+    attributes:
+      label: Current workflow
+      description: How is the problem detected or handled now?
+    validations:
+      required: true
+  - type: textarea
+    id: proposed_scope
+    attributes:
+      label: Proposed bounded behavior
+      description: State inputs, outputs, safety gates, and what remains out of scope.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - GPTQ checkpoint lint
+        - AWQ checkpoint lint
+        - Environment snapshot
+        - Capability matching
+        - Bounded runtime validation
+        - Sanitized support evidence
+        - Report or schema
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Available evidence
+      description: Link public documentation or describe a sanitized reproduction. State when none exists.
+    validations:
+      required: true
+  - type: checkboxes
+    id: boundaries
+    attributes:
+      label: Project boundaries
+      options:
+        - label: I understand that missing or untrusted evidence remains UNKNOWN.
+          required: true
+        - label: I removed credentials, host addresses, private paths, restricted data, and raw private logs.
+          required: true

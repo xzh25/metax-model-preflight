@@ -13,16 +13,22 @@ from typing import Any
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=(
-            "Compare static MetaX preflight with an equivalent direct eager "
-            "vLLM startup. The default is a no-write dry run."
+            "Compare CPU-safe Route B lint with a direct eager vLLM startup. "
+            "The default is a no-write dry run."
         )
     )
     parser.add_argument("--case-id", required=True)
     parser.add_argument("--model", required=True)
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--python", default=sys.executable, dest="python_executable")
-    parser.add_argument("--capabilities", type=Path)
     parser.add_argument("--tensor-parallel-size", type=int, default=1)
+    parser.add_argument(
+        "--target-vllm-version",
+        help=(
+            "exact vLLM version whose packaged static contract lint should use; "
+            "normally match the direct arm's installed vLLM"
+        ),
+    )
     parser.add_argument("--max-model-len", type=int, default=256)
     parser.add_argument("--timeout", type=float, default=1800.0, metavar="SECONDS")
     parser.add_argument(
@@ -90,7 +96,7 @@ def main(argv: list[str] | None = None) -> int:
         artifact_root=artifact_root,
         tensor_parallel_size=args.tensor_parallel_size,
         max_model_len=args.max_model_len,
-        capabilities=args.capabilities,
+        target_vllm_version=args.target_vllm_version,
         preflight_first=args.order == "preflight-first",
     )
     try:
@@ -107,11 +113,9 @@ def main(argv: list[str] | None = None) -> int:
                 "model": args.model,
                 "tensor_parallel_size": args.tensor_parallel_size,
                 "max_model_len": args.max_model_len,
-                "capabilities": (
-                    str(args.capabilities) if args.capabilities else None
-                ),
+                "target_vllm_version": args.target_vllm_version,
                 "direct_path": "vLLM LLM(..., enforce_eager=True)",
-                "preflight_path": "static doctor with explicit hardware probe",
+                "preflight_path": "Route B lint --format json (CPU-safe)",
             },
         )
     except (OSError, PermissionError, ValueError) as exc:

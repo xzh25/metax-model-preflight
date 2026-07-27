@@ -5,7 +5,7 @@
     "environment_match": "UNKNOWN",
     "runtime_default_path": "NOT_RUN",
     "runtime_smoke_eager": "NOT_RUN",
-    "static_model": "PASS"
+    "static_model": "UNKNOWN"
   },
   "capability": {
     "authority": null,
@@ -22,6 +22,11 @@
   },
   "decision": {
     "decisive_finding_ids": [
+      "finding:003",
+      "finding:004",
+      "finding:005",
+      "finding:006",
+      "finding:007",
       "finding:008",
       "finding:009",
       "finding:010",
@@ -33,10 +38,7 @@
       "finding:016",
       "finding:017",
       "finding:018",
-      "finding:019",
-      "finding:020",
-      "finding:021",
-      "finding:022"
+      "finding:019"
     ],
     "deployable": null,
     "final_decision": "UNKNOWN",
@@ -48,7 +50,7 @@
     "gpu_devices": [],
     "hardware_fingerprint": {
       "algorithm": "sha256",
-      "value": "cf659b748e2193192a03712d16d6fd95e3e2aa836c928747db3ff45dd6a0363d"
+      "value": "172897722fcac43ad215cec6ef1daef834084da50d2ca9f9afd2c360dfcaa3c6"
     },
     "host_id": "sha256:1d5651c500d0091967ef4c5d2f039ab8ce40a4cd45e0b9e7162c063fd5f0c59e",
     "probe_status": "UNKNOWN",
@@ -112,21 +114,21 @@
       {
         "evidence_refs": [],
         "name": "maca",
-        "probe_status": "UNKNOWN",
-        "source": null,
-        "version": null
+        "probe_status": "PASS",
+        "source": "<machine-path>",
+        "version": "3.5.3.20"
       },
       {
         "evidence_refs": [],
         "name": "python",
         "probe_status": "PASS",
         "source": "python-runtime",
-        "version": "3.13.5"
+        "version": "3.10.10"
       }
     ],
     "software_fingerprint": {
       "algorithm": "sha256",
-      "value": "39a8df1a0cacafac60836591bcf3a3bcac1b14e2f985c384bfa33a62653260e2"
+      "value": "5dac177eb64e71d78f3c34794e6bf2a0860e7809f7e7dd41213eee175dd2666b"
     }
   },
   "evidence": {
@@ -174,7 +176,7 @@
       "command": [
         "metax-model-preflight",
         "doctor",
-        "synthetic-model",
+        "model",
         "--tensor-parallel-size",
         "1",
         "--max-model-len",
@@ -212,7 +214,7 @@
       "finding_id": "finding:001",
       "inputs": {
         "repository": null,
-        "requested": "synthetic-model",
+        "requested": "model",
         "requested_revision": null,
         "resolved_revision": null,
         "root": "synthetic-model",
@@ -237,9 +239,376 @@
       ],
       "finding_id": "finding:002",
       "inputs": {
-        "architecture": "Qwen2ForCausalLM"
+        "subchecks": [
+          {
+            "evidence": {
+              "architecture": "Qwen2ForCausalLM"
+            },
+            "name": "config",
+            "status": "PASS",
+            "suggestion": "",
+            "summary": "config.json is present and readable"
+          },
+          {
+            "evidence": {
+              "shard_count": 1,
+              "total_bytes": 4560
+            },
+            "name": "weight_files",
+            "status": "PASS",
+            "suggestion": "",
+            "summary": "found 1 safetensors shard(s)"
+          },
+          {
+            "evidence": {
+              "indexed_tensor_count": null,
+              "scanned_tensor_count": 3
+            },
+            "name": "index_and_headers",
+            "status": "PASS",
+            "suggestion": "",
+            "summary": "safetensors shard metadata is internally consistent"
+          },
+          {
+            "evidence": {
+              "ignored_sidecars": [],
+              "metadata_sources": [
+                {
+                  "kind": "embedded",
+                  "normalized_fields": {
+                    "bits": 4,
+                    "desc_act": false,
+                    "group_size": 128,
+                    "method": "gptq",
+                    "packing": "gptq",
+                    "scale_dtype": "float16",
+                    "zero_point": true
+                  },
+                  "source": "config.json#quantization_config"
+                }
+              ],
+              "reason": "embedded quantization_config is the authoritative loader source",
+              "selected_source": "config.json#quantization_config",
+              "source_comparison_unknowns": [],
+              "source_conflicts": [],
+              "status": "PASS"
+            },
+            "name": "quantization_sources",
+            "status": "PASS",
+            "suggestion": "",
+            "summary": "embedded quantization_config is the authoritative loader source"
+          },
+          {
+            "evidence": {
+              "architecture": "Qwen2ForCausalLM",
+              "checkpoint_format": "gptq",
+              "constraint": {
+                "accepted_config_keys": {
+                  "bits": [
+                    "bits"
+                  ],
+                  "desc_act": [
+                    "desc_act"
+                  ],
+                  "group_size": [
+                    "group_size"
+                  ]
+                },
+                "allowed_bits": [
+                  2,
+                  4,
+                  8
+                ],
+                "allowed_config_values": {},
+                "allowed_explicit_checkpoint_formats": [
+                  "gptq",
+                  "auto_gptq"
+                ],
+                "allowed_scale_dtypes": [
+                  "F16",
+                  "BF16",
+                  "F32"
+                ],
+                "embedded_config_source": "config.json#quantization_config",
+                "fallback_requires_exactly_one": true,
+                "fallback_sidecar_filenames": [
+                  "quantize_config.json"
+                ],
+                "family_identity_allowed_values": {
+                  "quant_method": [
+                    "gptq"
+                  ]
+                },
+                "family_identity_config_fields": [
+                  "quant_method"
+                ],
+                "family_identity_config_keys": {
+                  "quant_method": [
+                    "quant_method"
+                  ]
+                },
+                "family_identity_config_types": {
+                  "quant_method": "string"
+                },
+                "group_size_modes": [
+                  "positive"
+                ],
+                "packed_integer_dtype": "I32",
+                "required_config_fields": [
+                  "bits",
+                  "group_size",
+                  "desc_act"
+                ],
+                "required_config_types": {
+                  "bits": "integer",
+                  "desc_act": "boolean",
+                  "group_size": "integer"
+                },
+                "required_tensor_kinds": [
+                  "qweight",
+                  "qzeros",
+                  "scales"
+                ],
+                "unsupported_nonempty_config_fields": [
+                  "dynamic",
+                  "modules_in_block_to_quantize",
+                  "lm_head"
+                ]
+              },
+              "contract_id": "qwen2-dense-projection-layout-v1",
+              "contract_sources": [
+                {
+                  "revision": "8cb5963cc22174954e7dca2c0a3320b7dc2f4edc",
+                  "sha256": "a59fa06524227361fb401baf4d177124a27aec146bc01ec931235a9abbab17cb",
+                  "source_id": "transformers-4.57.1-qwen2-layout",
+                  "title": "Transformers 4.57.1 Qwen2 attention, MLP, and decoder-layer definitions",
+                  "uri": "https://github.com/huggingface/transformers/blob/v4.57.1/src/transformers/models/qwen2/modeling_qwen2.py"
+                },
+                {
+                  "revision": "b31e9326a7d9394aab8c767f8ebe225c65594b60",
+                  "sha256": "658fe59c20c5df76e86aa17dbb70cf5770fdf8a589dfb311afc6a6282f5a551a",
+                  "source_id": "vllm-0.17.0-base-config",
+                  "title": "vLLM 0.17.0 quantization base configuration interface",
+                  "uri": "https://github.com/vllm-project/vllm/blob/b31e9326a7d9394aab8c767f8ebe225c65594b60/vllm/model_executor/layers/quantization/base_config.py"
+                },
+                {
+                  "revision": "b31e9326a7d9394aab8c767f8ebe225c65594b60",
+                  "sha256": "a6f583476549b718d5b0e900a128c26796dd9af30796255cb4dd187d43f82e52",
+                  "source_id": "vllm-0.17.0-weight-utils",
+                  "title": "vLLM 0.17.0 quantization configuration source selection",
+                  "uri": "https://github.com/vllm-project/vllm/blob/b31e9326a7d9394aab8c767f8ebe225c65594b60/vllm/model_executor/model_loader/weight_utils.py"
+                },
+                {
+                  "revision": "b31e9326a7d9394aab8c767f8ebe225c65594b60",
+                  "sha256": "a2c15bbd49ae237ab340536223f6a59b29c9efb449878084eca3f59c36e600e0",
+                  "source_id": "vllm-0.17.0-model-config",
+                  "title": "vLLM 0.17.0 model quantization and parallel configuration",
+                  "uri": "https://github.com/vllm-project/vllm/blob/b31e9326a7d9394aab8c767f8ebe225c65594b60/vllm/config/model.py"
+                },
+                {
+                  "revision": "bcf2be96120005e9aea171927f85055a6a5c0cf6",
+                  "sha256": "658fe59c20c5df76e86aa17dbb70cf5770fdf8a589dfb311afc6a6282f5a551a",
+                  "source_id": "vllm-0.18.0-base-config",
+                  "title": "vLLM 0.18.0 quantization base configuration interface",
+                  "uri": "https://github.com/vllm-project/vllm/blob/bcf2be96120005e9aea171927f85055a6a5c0cf6/vllm/model_executor/layers/quantization/base_config.py"
+                },
+                {
+                  "revision": "bcf2be96120005e9aea171927f85055a6a5c0cf6",
+                  "sha256": "e7c4934a6fea0f6a3a5116d88221f24904bc34106890ac6e524051886239f46d",
+                  "source_id": "vllm-0.18.0-weight-utils",
+                  "title": "vLLM 0.18.0 quantization configuration source selection",
+                  "uri": "https://github.com/vllm-project/vllm/blob/bcf2be96120005e9aea171927f85055a6a5c0cf6/vllm/model_executor/model_loader/weight_utils.py"
+                },
+                {
+                  "revision": "bcf2be96120005e9aea171927f85055a6a5c0cf6",
+                  "sha256": "7cd5f1fa1bbeb81b42b9a7263f242b612970311e4d755bd31ced0ad34c97efe0",
+                  "source_id": "vllm-0.18.0-model-config",
+                  "title": "vLLM 0.18.0 model quantization and parallel configuration",
+                  "uri": "https://github.com/vllm-project/vllm/blob/bcf2be96120005e9aea171927f85055a6a5c0cf6/vllm/config/model.py"
+                },
+                {
+                  "revision": "2a69949bdadf0e8942b7a1619b229cb475beef20",
+                  "sha256": "658fe59c20c5df76e86aa17dbb70cf5770fdf8a589dfb311afc6a6282f5a551a",
+                  "source_id": "vllm-0.19.0-base-config",
+                  "title": "vLLM 0.19.0 quantization base configuration interface",
+                  "uri": "https://github.com/vllm-project/vllm/blob/2a69949bdadf0e8942b7a1619b229cb475beef20/vllm/model_executor/layers/quantization/base_config.py"
+                },
+                {
+                  "revision": "2a69949bdadf0e8942b7a1619b229cb475beef20",
+                  "sha256": "92c0b8ac8c6ae309af383fa6b2896a6d825ed8cd7995b6788741c25d6b83134e",
+                  "source_id": "vllm-0.19.0-weight-utils",
+                  "title": "vLLM 0.19.0 quantization configuration source selection",
+                  "uri": "https://github.com/vllm-project/vllm/blob/2a69949bdadf0e8942b7a1619b229cb475beef20/vllm/model_executor/model_loader/weight_utils.py"
+                },
+                {
+                  "revision": "2a69949bdadf0e8942b7a1619b229cb475beef20",
+                  "sha256": "d712dc1e9856cfc839832745254957e3c135c8693310abd54670fde97a01de81",
+                  "source_id": "vllm-0.19.0-model-config",
+                  "title": "vLLM 0.19.0 model quantization and parallel configuration",
+                  "uri": "https://github.com/vllm-project/vllm/blob/2a69949bdadf0e8942b7a1619b229cb475beef20/vllm/config/model.py"
+                },
+                {
+                  "revision": "88d34c6409e9fb3c7b8ca0c04756f061d2099eb1",
+                  "sha256": "161ed86b388bf0046aa48d81965ae9f030fff41c3272cc25fb3b77dc1e55e5ca",
+                  "source_id": "vllm-0.20.0-base-config",
+                  "title": "vLLM 0.20.0 quantization base configuration interface",
+                  "uri": "https://github.com/vllm-project/vllm/blob/88d34c6409e9fb3c7b8ca0c04756f061d2099eb1/vllm/model_executor/layers/quantization/base_config.py"
+                },
+                {
+                  "revision": "88d34c6409e9fb3c7b8ca0c04756f061d2099eb1",
+                  "sha256": "eac985cbab1b3ddfcfa170c236b82ee0a78e3d70291e633c243a848f93a5d6e1",
+                  "source_id": "vllm-0.20.0-weight-utils",
+                  "title": "vLLM 0.20.0 quantization configuration source selection",
+                  "uri": "https://github.com/vllm-project/vllm/blob/88d34c6409e9fb3c7b8ca0c04756f061d2099eb1/vllm/model_executor/model_loader/weight_utils.py"
+                },
+                {
+                  "revision": "88d34c6409e9fb3c7b8ca0c04756f061d2099eb1",
+                  "sha256": "bae5239e76832af767eac3d250fcf8da7986fef0605a4eebaee7bc6a125a3cc6",
+                  "source_id": "vllm-0.20.0-model-config",
+                  "title": "vLLM 0.20.0 model quantization and parallel configuration",
+                  "uri": "https://github.com/vllm-project/vllm/blob/88d34c6409e9fb3c7b8ca0c04756f061d2099eb1/vllm/config/model.py"
+                },
+                {
+                  "revision": "b31e9326a7d9394aab8c767f8ebe225c65594b60",
+                  "sha256": "8e08411169fad27985d729aadaf1538bdd736cad5ba90d243b06e9e6e9ca9702",
+                  "source_id": "vllm-0.17.0-gptq",
+                  "title": "vLLM 0.17.0 GPTQLinearMethod.create_weights",
+                  "uri": "https://github.com/vllm-project/vllm/blob/b31e9326a7d9394aab8c767f8ebe225c65594b60/vllm/model_executor/layers/quantization/gptq.py#L221-L245"
+                },
+                {
+                  "revision": "b31e9326a7d9394aab8c767f8ebe225c65594b60",
+                  "sha256": "e0dcab1b6fb1c00546bbd6394d10dd8e4da17044502575028c30cc2500a9ac60",
+                  "source_id": "vllm-0.17.0-awq",
+                  "title": "vLLM 0.17.0 AWQLinearMethod.create_weights",
+                  "uri": "https://github.com/vllm-project/vllm/blob/b31e9326a7d9394aab8c767f8ebe225c65594b60/vllm/model_executor/layers/quantization/awq.py#L161-L188"
+                },
+                {
+                  "revision": "bcf2be96120005e9aea171927f85055a6a5c0cf6",
+                  "sha256": "8e08411169fad27985d729aadaf1538bdd736cad5ba90d243b06e9e6e9ca9702",
+                  "source_id": "vllm-0.18.0-gptq",
+                  "title": "vLLM 0.18.0 GPTQLinearMethod.create_weights",
+                  "uri": "https://github.com/vllm-project/vllm/blob/bcf2be96120005e9aea171927f85055a6a5c0cf6/vllm/model_executor/layers/quantization/gptq.py#L221-L245"
+                },
+                {
+                  "revision": "bcf2be96120005e9aea171927f85055a6a5c0cf6",
+                  "sha256": "e0dcab1b6fb1c00546bbd6394d10dd8e4da17044502575028c30cc2500a9ac60",
+                  "source_id": "vllm-0.18.0-awq",
+                  "title": "vLLM 0.18.0 AWQLinearMethod.create_weights",
+                  "uri": "https://github.com/vllm-project/vllm/blob/bcf2be96120005e9aea171927f85055a6a5c0cf6/vllm/model_executor/layers/quantization/awq.py#L161-L188"
+                },
+                {
+                  "revision": "2a69949bdadf0e8942b7a1619b229cb475beef20",
+                  "sha256": "8e08411169fad27985d729aadaf1538bdd736cad5ba90d243b06e9e6e9ca9702",
+                  "source_id": "vllm-0.19.0-gptq",
+                  "title": "vLLM 0.19.0 GPTQLinearMethod.create_weights",
+                  "uri": "https://github.com/vllm-project/vllm/blob/2a69949bdadf0e8942b7a1619b229cb475beef20/vllm/model_executor/layers/quantization/gptq.py#L221-L245"
+                },
+                {
+                  "revision": "2a69949bdadf0e8942b7a1619b229cb475beef20",
+                  "sha256": "e0dcab1b6fb1c00546bbd6394d10dd8e4da17044502575028c30cc2500a9ac60",
+                  "source_id": "vllm-0.19.0-awq",
+                  "title": "vLLM 0.19.0 AWQLinearMethod.create_weights",
+                  "uri": "https://github.com/vllm-project/vllm/blob/2a69949bdadf0e8942b7a1619b229cb475beef20/vllm/model_executor/layers/quantization/awq.py#L161-L188"
+                },
+                {
+                  "revision": "88d34c6409e9fb3c7b8ca0c04756f061d2099eb1",
+                  "sha256": "ece6eed7089817ea189890575317f57601a06301ab3a111cf142d7daf5980289",
+                  "source_id": "vllm-0.20.0-gptq",
+                  "title": "vLLM 0.20.0 GPTQLinearMethod.create_weights",
+                  "uri": "https://github.com/vllm-project/vllm/blob/88d34c6409e9fb3c7b8ca0c04756f061d2099eb1/vllm/model_executor/layers/quantization/gptq.py#L227-L251"
+                },
+                {
+                  "revision": "88d34c6409e9fb3c7b8ca0c04756f061d2099eb1",
+                  "sha256": "6de8b5770c90bc3e5f42cbc90fe6635b28c80261ed9b96be87970d93e0e35c93",
+                  "source_id": "vllm-0.20.0-awq",
+                  "title": "vLLM 0.20.0 AWQLinearMethod.create_weights",
+                  "uri": "https://github.com/vllm-project/vllm/blob/88d34c6409e9fb3c7b8ca0c04756f061d2099eb1/vllm/model_executor/layers/quantization/awq.py#L168-L195"
+                },
+                {
+                  "revision": "14d1f8889bf08c3a368f572d885d04f95ea88dfb",
+                  "sha256": "855e95ea94ef4d4d8f4be7893f422d66606642b97dcc6f47c9dcfeb882d4fb5b",
+                  "source_id": "vllm-metax-0.17.0-gptq-adapter",
+                  "title": "vLLM-MetaX 0.17.0 GPTQ adapter",
+                  "uri": "https://github.com/MetaX-MACA/vLLM-metax/blob/14d1f8889bf08c3a368f572d885d04f95ea88dfb/vllm_metax/quant_config/gptq.py"
+                },
+                {
+                  "revision": "14d1f8889bf08c3a368f572d885d04f95ea88dfb",
+                  "sha256": "1e15cb94ca4279781f9771e3cf341f4ec149593a4185482bc3349a41e2689c99",
+                  "source_id": "vllm-metax-0.17.0-awq-adapter",
+                  "title": "vLLM-MetaX 0.17.0 AWQ adapter",
+                  "uri": "https://github.com/MetaX-MACA/vLLM-metax/blob/14d1f8889bf08c3a368f572d885d04f95ea88dfb/vllm_metax/quant_config/awq.py"
+                },
+                {
+                  "revision": "d439f38762777498e6293c9ee32a07287d959ae9",
+                  "sha256": "855e95ea94ef4d4d8f4be7893f422d66606642b97dcc6f47c9dcfeb882d4fb5b",
+                  "source_id": "vllm-metax-0.18.0-gptq-adapter",
+                  "title": "vLLM-MetaX 0.18.0 GPTQ adapter",
+                  "uri": "https://github.com/MetaX-MACA/vLLM-metax/blob/d439f38762777498e6293c9ee32a07287d959ae9/vllm_metax/quant_config/gptq.py"
+                },
+                {
+                  "revision": "d439f38762777498e6293c9ee32a07287d959ae9",
+                  "sha256": "1e15cb94ca4279781f9771e3cf341f4ec149593a4185482bc3349a41e2689c99",
+                  "source_id": "vllm-metax-0.18.0-awq-adapter",
+                  "title": "vLLM-MetaX 0.18.0 AWQ adapter",
+                  "uri": "https://github.com/MetaX-MACA/vLLM-metax/blob/d439f38762777498e6293c9ee32a07287d959ae9/vllm_metax/quant_config/awq.py"
+                },
+                {
+                  "revision": "cfbfef3d80518a14995b4a9cf46fae2565b01ff7",
+                  "sha256": "855e95ea94ef4d4d8f4be7893f422d66606642b97dcc6f47c9dcfeb882d4fb5b",
+                  "source_id": "vllm-metax-0.19.0-gptq-adapter",
+                  "title": "vLLM-MetaX 0.19.0 GPTQ adapter",
+                  "uri": "https://github.com/MetaX-MACA/vLLM-metax/blob/cfbfef3d80518a14995b4a9cf46fae2565b01ff7/vllm_metax/quant_config/gptq.py"
+                },
+                {
+                  "revision": "cfbfef3d80518a14995b4a9cf46fae2565b01ff7",
+                  "sha256": "1e15cb94ca4279781f9771e3cf341f4ec149593a4185482bc3349a41e2689c99",
+                  "source_id": "vllm-metax-0.19.0-awq-adapter",
+                  "title": "vLLM-MetaX 0.19.0 AWQ adapter",
+                  "uri": "https://github.com/MetaX-MACA/vLLM-metax/blob/cfbfef3d80518a14995b4a9cf46fae2565b01ff7/vllm_metax/quant_config/awq.py"
+                },
+                {
+                  "revision": "600f6b6dd5906c2253da2626e75efad410b9f3f6",
+                  "sha256": "855e95ea94ef4d4d8f4be7893f422d66606642b97dcc6f47c9dcfeb882d4fb5b",
+                  "source_id": "vllm-metax-0.20.0-gptq-adapter",
+                  "title": "vLLM-MetaX 0.20.0 GPTQ adapter",
+                  "uri": "https://github.com/MetaX-MACA/vLLM-metax/blob/600f6b6dd5906c2253da2626e75efad410b9f3f6/vllm_metax/quant_config/gptq.py"
+                },
+                {
+                  "revision": "600f6b6dd5906c2253da2626e75efad410b9f3f6",
+                  "sha256": "1e15cb94ca4279781f9771e3cf341f4ec149593a4185482bc3349a41e2689c99",
+                  "source_id": "vllm-metax-0.20.0-awq-adapter",
+                  "title": "vLLM-MetaX 0.20.0 AWQ adapter",
+                  "uri": "https://github.com/MetaX-MACA/vLLM-metax/blob/600f6b6dd5906c2253da2626e75efad410b9f3f6/vllm_metax/quant_config/awq.py"
+                }
+              ],
+              "family": "gptq",
+              "model_type": "qwen2",
+              "observed_config": {
+                "bits": 4,
+                "desc_act": false,
+                "group_size": 128,
+                "quant_method": "gptq"
+              },
+              "reason": "quantization configuration matches the reviewed format contract",
+              "ruleset_id": "metax-route-b-static",
+              "ruleset_sha256": "919cfed76d85b5cfe55f006812df85e6b0eca19a0a64bec229ed15e7857655d8",
+              "ruleset_version": "1.0.0",
+              "selected_config_keys": {
+                "bits": "bits",
+                "desc_act": "desc_act",
+                "group_size": "group_size",
+                "quant_method": "quant_method"
+              },
+              "status": "PASS"
+            },
+            "name": "quantization_fields",
+            "status": "PASS",
+            "suggestion": "",
+            "summary": "quantization configuration matches the reviewed format contract"
+          }
+        ]
       },
-      "message": "config.json is present and readable",
+      "message": "checkpoint configuration, shards, and quantization metadata are internally consistent",
       "remediation": null,
       "rule_id": "MXPF-WEIGHT-003",
       "severity": "info",
@@ -250,124 +619,967 @@
       "category": "structure_integrity",
       "details": {
         "internal_stage": "model",
-        "legacy_rule_id": "MXPF-WEIGHT-003"
+        "legacy_rule_id": "MXPF-WEIGHT-001",
+        "text": "num_hidden_layers is required to prove tensor-group coverage"
       },
       "evidence_refs": [
         "artifact:tensor-manifest"
       ],
       "finding_id": "finding:003",
       "inputs": {
-        "shard_count": 1,
-        "total_bytes": 4560
-      },
-      "message": "found 1 safetensors shard(s)",
-      "remediation": null,
-      "rule_id": "MXPF-WEIGHT-003",
-      "severity": "info",
-      "source_ids": [],
-      "status": "PASS"
-    },
-    {
-      "category": "structure_integrity",
-      "details": {
-        "internal_stage": "model",
-        "legacy_rule_id": "MXPF-WEIGHT-003"
-      },
-      "evidence_refs": [
-        "artifact:tensor-manifest"
-      ],
-      "finding_id": "finding:004",
-      "inputs": {
-        "indexed_tensor_count": null,
-        "scanned_tensor_count": 3
-      },
-      "message": "safetensors shard metadata is internally consistent",
-      "remediation": null,
-      "rule_id": "MXPF-WEIGHT-003",
-      "severity": "info",
-      "source_ids": [],
-      "status": "PASS"
-    },
-    {
-      "category": "structure_integrity",
-      "details": {
-        "internal_stage": "model",
-        "legacy_rule_id": "MXPF-WEIGHT-003"
-      },
-      "evidence_refs": [
-        "artifact:tensor-manifest"
-      ],
-      "finding_id": "finding:005",
-      "inputs": {
-        "bits": 4,
-        "group_size": 128
-      },
-      "message": "required bits and group_size fields are declared",
-      "remediation": null,
-      "rule_id": "MXPF-WEIGHT-003",
-      "severity": "info",
-      "source_ids": [],
-      "status": "PASS"
-    },
-    {
-      "category": "structure_integrity",
-      "details": {
-        "internal_stage": "model",
-        "legacy_rule_id": "MXPF-WEIGHT-001"
-      },
-      "evidence_refs": [
-        "artifact:tensor-manifest"
-      ],
-      "finding_id": "finding:006",
-      "inputs": {
+        "layout_coverage": {
+          "architecture": "Qwen2ForCausalLM",
+          "contract_id": "qwen2-dense-projection-layout-v1",
+          "contract_sources": [
+            {
+              "revision": "8cb5963cc22174954e7dca2c0a3320b7dc2f4edc",
+              "sha256": "a59fa06524227361fb401baf4d177124a27aec146bc01ec931235a9abbab17cb",
+              "source_id": "transformers-4.57.1-qwen2-layout",
+              "title": "Transformers 4.57.1 Qwen2 attention, MLP, and decoder-layer definitions",
+              "uri": "https://github.com/huggingface/transformers/blob/v4.57.1/src/transformers/models/qwen2/modeling_qwen2.py"
+            },
+            {
+              "revision": "b31e9326a7d9394aab8c767f8ebe225c65594b60",
+              "sha256": "658fe59c20c5df76e86aa17dbb70cf5770fdf8a589dfb311afc6a6282f5a551a",
+              "source_id": "vllm-0.17.0-base-config",
+              "title": "vLLM 0.17.0 quantization base configuration interface",
+              "uri": "https://github.com/vllm-project/vllm/blob/b31e9326a7d9394aab8c767f8ebe225c65594b60/vllm/model_executor/layers/quantization/base_config.py"
+            },
+            {
+              "revision": "b31e9326a7d9394aab8c767f8ebe225c65594b60",
+              "sha256": "a6f583476549b718d5b0e900a128c26796dd9af30796255cb4dd187d43f82e52",
+              "source_id": "vllm-0.17.0-weight-utils",
+              "title": "vLLM 0.17.0 quantization configuration source selection",
+              "uri": "https://github.com/vllm-project/vllm/blob/b31e9326a7d9394aab8c767f8ebe225c65594b60/vllm/model_executor/model_loader/weight_utils.py"
+            },
+            {
+              "revision": "b31e9326a7d9394aab8c767f8ebe225c65594b60",
+              "sha256": "a2c15bbd49ae237ab340536223f6a59b29c9efb449878084eca3f59c36e600e0",
+              "source_id": "vllm-0.17.0-model-config",
+              "title": "vLLM 0.17.0 model quantization and parallel configuration",
+              "uri": "https://github.com/vllm-project/vllm/blob/b31e9326a7d9394aab8c767f8ebe225c65594b60/vllm/config/model.py"
+            },
+            {
+              "revision": "bcf2be96120005e9aea171927f85055a6a5c0cf6",
+              "sha256": "658fe59c20c5df76e86aa17dbb70cf5770fdf8a589dfb311afc6a6282f5a551a",
+              "source_id": "vllm-0.18.0-base-config",
+              "title": "vLLM 0.18.0 quantization base configuration interface",
+              "uri": "https://github.com/vllm-project/vllm/blob/bcf2be96120005e9aea171927f85055a6a5c0cf6/vllm/model_executor/layers/quantization/base_config.py"
+            },
+            {
+              "revision": "bcf2be96120005e9aea171927f85055a6a5c0cf6",
+              "sha256": "e7c4934a6fea0f6a3a5116d88221f24904bc34106890ac6e524051886239f46d",
+              "source_id": "vllm-0.18.0-weight-utils",
+              "title": "vLLM 0.18.0 quantization configuration source selection",
+              "uri": "https://github.com/vllm-project/vllm/blob/bcf2be96120005e9aea171927f85055a6a5c0cf6/vllm/model_executor/model_loader/weight_utils.py"
+            },
+            {
+              "revision": "bcf2be96120005e9aea171927f85055a6a5c0cf6",
+              "sha256": "7cd5f1fa1bbeb81b42b9a7263f242b612970311e4d755bd31ced0ad34c97efe0",
+              "source_id": "vllm-0.18.0-model-config",
+              "title": "vLLM 0.18.0 model quantization and parallel configuration",
+              "uri": "https://github.com/vllm-project/vllm/blob/bcf2be96120005e9aea171927f85055a6a5c0cf6/vllm/config/model.py"
+            },
+            {
+              "revision": "2a69949bdadf0e8942b7a1619b229cb475beef20",
+              "sha256": "658fe59c20c5df76e86aa17dbb70cf5770fdf8a589dfb311afc6a6282f5a551a",
+              "source_id": "vllm-0.19.0-base-config",
+              "title": "vLLM 0.19.0 quantization base configuration interface",
+              "uri": "https://github.com/vllm-project/vllm/blob/2a69949bdadf0e8942b7a1619b229cb475beef20/vllm/model_executor/layers/quantization/base_config.py"
+            },
+            {
+              "revision": "2a69949bdadf0e8942b7a1619b229cb475beef20",
+              "sha256": "92c0b8ac8c6ae309af383fa6b2896a6d825ed8cd7995b6788741c25d6b83134e",
+              "source_id": "vllm-0.19.0-weight-utils",
+              "title": "vLLM 0.19.0 quantization configuration source selection",
+              "uri": "https://github.com/vllm-project/vllm/blob/2a69949bdadf0e8942b7a1619b229cb475beef20/vllm/model_executor/model_loader/weight_utils.py"
+            },
+            {
+              "revision": "2a69949bdadf0e8942b7a1619b229cb475beef20",
+              "sha256": "d712dc1e9856cfc839832745254957e3c135c8693310abd54670fde97a01de81",
+              "source_id": "vllm-0.19.0-model-config",
+              "title": "vLLM 0.19.0 model quantization and parallel configuration",
+              "uri": "https://github.com/vllm-project/vllm/blob/2a69949bdadf0e8942b7a1619b229cb475beef20/vllm/config/model.py"
+            },
+            {
+              "revision": "88d34c6409e9fb3c7b8ca0c04756f061d2099eb1",
+              "sha256": "161ed86b388bf0046aa48d81965ae9f030fff41c3272cc25fb3b77dc1e55e5ca",
+              "source_id": "vllm-0.20.0-base-config",
+              "title": "vLLM 0.20.0 quantization base configuration interface",
+              "uri": "https://github.com/vllm-project/vllm/blob/88d34c6409e9fb3c7b8ca0c04756f061d2099eb1/vllm/model_executor/layers/quantization/base_config.py"
+            },
+            {
+              "revision": "88d34c6409e9fb3c7b8ca0c04756f061d2099eb1",
+              "sha256": "eac985cbab1b3ddfcfa170c236b82ee0a78e3d70291e633c243a848f93a5d6e1",
+              "source_id": "vllm-0.20.0-weight-utils",
+              "title": "vLLM 0.20.0 quantization configuration source selection",
+              "uri": "https://github.com/vllm-project/vllm/blob/88d34c6409e9fb3c7b8ca0c04756f061d2099eb1/vllm/model_executor/model_loader/weight_utils.py"
+            },
+            {
+              "revision": "88d34c6409e9fb3c7b8ca0c04756f061d2099eb1",
+              "sha256": "bae5239e76832af767eac3d250fcf8da7986fef0605a4eebaee7bc6a125a3cc6",
+              "source_id": "vllm-0.20.0-model-config",
+              "title": "vLLM 0.20.0 model quantization and parallel configuration",
+              "uri": "https://github.com/vllm-project/vllm/blob/88d34c6409e9fb3c7b8ca0c04756f061d2099eb1/vllm/config/model.py"
+            },
+            {
+              "revision": "b31e9326a7d9394aab8c767f8ebe225c65594b60",
+              "sha256": "8e08411169fad27985d729aadaf1538bdd736cad5ba90d243b06e9e6e9ca9702",
+              "source_id": "vllm-0.17.0-gptq",
+              "title": "vLLM 0.17.0 GPTQLinearMethod.create_weights",
+              "uri": "https://github.com/vllm-project/vllm/blob/b31e9326a7d9394aab8c767f8ebe225c65594b60/vllm/model_executor/layers/quantization/gptq.py#L221-L245"
+            },
+            {
+              "revision": "b31e9326a7d9394aab8c767f8ebe225c65594b60",
+              "sha256": "e0dcab1b6fb1c00546bbd6394d10dd8e4da17044502575028c30cc2500a9ac60",
+              "source_id": "vllm-0.17.0-awq",
+              "title": "vLLM 0.17.0 AWQLinearMethod.create_weights",
+              "uri": "https://github.com/vllm-project/vllm/blob/b31e9326a7d9394aab8c767f8ebe225c65594b60/vllm/model_executor/layers/quantization/awq.py#L161-L188"
+            },
+            {
+              "revision": "bcf2be96120005e9aea171927f85055a6a5c0cf6",
+              "sha256": "8e08411169fad27985d729aadaf1538bdd736cad5ba90d243b06e9e6e9ca9702",
+              "source_id": "vllm-0.18.0-gptq",
+              "title": "vLLM 0.18.0 GPTQLinearMethod.create_weights",
+              "uri": "https://github.com/vllm-project/vllm/blob/bcf2be96120005e9aea171927f85055a6a5c0cf6/vllm/model_executor/layers/quantization/gptq.py#L221-L245"
+            },
+            {
+              "revision": "bcf2be96120005e9aea171927f85055a6a5c0cf6",
+              "sha256": "e0dcab1b6fb1c00546bbd6394d10dd8e4da17044502575028c30cc2500a9ac60",
+              "source_id": "vllm-0.18.0-awq",
+              "title": "vLLM 0.18.0 AWQLinearMethod.create_weights",
+              "uri": "https://github.com/vllm-project/vllm/blob/bcf2be96120005e9aea171927f85055a6a5c0cf6/vllm/model_executor/layers/quantization/awq.py#L161-L188"
+            },
+            {
+              "revision": "2a69949bdadf0e8942b7a1619b229cb475beef20",
+              "sha256": "8e08411169fad27985d729aadaf1538bdd736cad5ba90d243b06e9e6e9ca9702",
+              "source_id": "vllm-0.19.0-gptq",
+              "title": "vLLM 0.19.0 GPTQLinearMethod.create_weights",
+              "uri": "https://github.com/vllm-project/vllm/blob/2a69949bdadf0e8942b7a1619b229cb475beef20/vllm/model_executor/layers/quantization/gptq.py#L221-L245"
+            },
+            {
+              "revision": "2a69949bdadf0e8942b7a1619b229cb475beef20",
+              "sha256": "e0dcab1b6fb1c00546bbd6394d10dd8e4da17044502575028c30cc2500a9ac60",
+              "source_id": "vllm-0.19.0-awq",
+              "title": "vLLM 0.19.0 AWQLinearMethod.create_weights",
+              "uri": "https://github.com/vllm-project/vllm/blob/2a69949bdadf0e8942b7a1619b229cb475beef20/vllm/model_executor/layers/quantization/awq.py#L161-L188"
+            },
+            {
+              "revision": "88d34c6409e9fb3c7b8ca0c04756f061d2099eb1",
+              "sha256": "ece6eed7089817ea189890575317f57601a06301ab3a111cf142d7daf5980289",
+              "source_id": "vllm-0.20.0-gptq",
+              "title": "vLLM 0.20.0 GPTQLinearMethod.create_weights",
+              "uri": "https://github.com/vllm-project/vllm/blob/88d34c6409e9fb3c7b8ca0c04756f061d2099eb1/vllm/model_executor/layers/quantization/gptq.py#L227-L251"
+            },
+            {
+              "revision": "88d34c6409e9fb3c7b8ca0c04756f061d2099eb1",
+              "sha256": "6de8b5770c90bc3e5f42cbc90fe6635b28c80261ed9b96be87970d93e0e35c93",
+              "source_id": "vllm-0.20.0-awq",
+              "title": "vLLM 0.20.0 AWQLinearMethod.create_weights",
+              "uri": "https://github.com/vllm-project/vllm/blob/88d34c6409e9fb3c7b8ca0c04756f061d2099eb1/vllm/model_executor/layers/quantization/awq.py#L168-L195"
+            },
+            {
+              "revision": "14d1f8889bf08c3a368f572d885d04f95ea88dfb",
+              "sha256": "855e95ea94ef4d4d8f4be7893f422d66606642b97dcc6f47c9dcfeb882d4fb5b",
+              "source_id": "vllm-metax-0.17.0-gptq-adapter",
+              "title": "vLLM-MetaX 0.17.0 GPTQ adapter",
+              "uri": "https://github.com/MetaX-MACA/vLLM-metax/blob/14d1f8889bf08c3a368f572d885d04f95ea88dfb/vllm_metax/quant_config/gptq.py"
+            },
+            {
+              "revision": "14d1f8889bf08c3a368f572d885d04f95ea88dfb",
+              "sha256": "1e15cb94ca4279781f9771e3cf341f4ec149593a4185482bc3349a41e2689c99",
+              "source_id": "vllm-metax-0.17.0-awq-adapter",
+              "title": "vLLM-MetaX 0.17.0 AWQ adapter",
+              "uri": "https://github.com/MetaX-MACA/vLLM-metax/blob/14d1f8889bf08c3a368f572d885d04f95ea88dfb/vllm_metax/quant_config/awq.py"
+            },
+            {
+              "revision": "d439f38762777498e6293c9ee32a07287d959ae9",
+              "sha256": "855e95ea94ef4d4d8f4be7893f422d66606642b97dcc6f47c9dcfeb882d4fb5b",
+              "source_id": "vllm-metax-0.18.0-gptq-adapter",
+              "title": "vLLM-MetaX 0.18.0 GPTQ adapter",
+              "uri": "https://github.com/MetaX-MACA/vLLM-metax/blob/d439f38762777498e6293c9ee32a07287d959ae9/vllm_metax/quant_config/gptq.py"
+            },
+            {
+              "revision": "d439f38762777498e6293c9ee32a07287d959ae9",
+              "sha256": "1e15cb94ca4279781f9771e3cf341f4ec149593a4185482bc3349a41e2689c99",
+              "source_id": "vllm-metax-0.18.0-awq-adapter",
+              "title": "vLLM-MetaX 0.18.0 AWQ adapter",
+              "uri": "https://github.com/MetaX-MACA/vLLM-metax/blob/d439f38762777498e6293c9ee32a07287d959ae9/vllm_metax/quant_config/awq.py"
+            },
+            {
+              "revision": "cfbfef3d80518a14995b4a9cf46fae2565b01ff7",
+              "sha256": "855e95ea94ef4d4d8f4be7893f422d66606642b97dcc6f47c9dcfeb882d4fb5b",
+              "source_id": "vllm-metax-0.19.0-gptq-adapter",
+              "title": "vLLM-MetaX 0.19.0 GPTQ adapter",
+              "uri": "https://github.com/MetaX-MACA/vLLM-metax/blob/cfbfef3d80518a14995b4a9cf46fae2565b01ff7/vllm_metax/quant_config/gptq.py"
+            },
+            {
+              "revision": "cfbfef3d80518a14995b4a9cf46fae2565b01ff7",
+              "sha256": "1e15cb94ca4279781f9771e3cf341f4ec149593a4185482bc3349a41e2689c99",
+              "source_id": "vllm-metax-0.19.0-awq-adapter",
+              "title": "vLLM-MetaX 0.19.0 AWQ adapter",
+              "uri": "https://github.com/MetaX-MACA/vLLM-metax/blob/cfbfef3d80518a14995b4a9cf46fae2565b01ff7/vllm_metax/quant_config/awq.py"
+            },
+            {
+              "revision": "600f6b6dd5906c2253da2626e75efad410b9f3f6",
+              "sha256": "855e95ea94ef4d4d8f4be7893f422d66606642b97dcc6f47c9dcfeb882d4fb5b",
+              "source_id": "vllm-metax-0.20.0-gptq-adapter",
+              "title": "vLLM-MetaX 0.20.0 GPTQ adapter",
+              "uri": "https://github.com/MetaX-MACA/vLLM-metax/blob/600f6b6dd5906c2253da2626e75efad410b9f3f6/vllm_metax/quant_config/gptq.py"
+            },
+            {
+              "revision": "600f6b6dd5906c2253da2626e75efad410b9f3f6",
+              "sha256": "1e15cb94ca4279781f9771e3cf341f4ec149593a4185482bc3349a41e2689c99",
+              "source_id": "vllm-metax-0.20.0-awq-adapter",
+              "title": "vLLM-MetaX 0.20.0 AWQ adapter",
+              "uri": "https://github.com/MetaX-MACA/vLLM-metax/blob/600f6b6dd5906c2253da2626e75efad410b9f3f6/vllm_metax/quant_config/awq.py"
+            }
+          ],
+          "family": "gptq",
+          "format_constraints": {
+            "accepted_config_keys": {
+              "bits": [
+                "bits"
+              ],
+              "desc_act": [
+                "desc_act"
+              ],
+              "group_size": [
+                "group_size"
+              ]
+            },
+            "allowed_bits": [
+              2,
+              4,
+              8
+            ],
+            "allowed_config_values": {},
+            "allowed_explicit_checkpoint_formats": [
+              "gptq",
+              "auto_gptq"
+            ],
+            "allowed_scale_dtypes": [
+              "F16",
+              "BF16",
+              "F32"
+            ],
+            "embedded_config_source": "config.json#quantization_config",
+            "fallback_requires_exactly_one": true,
+            "fallback_sidecar_filenames": [
+              "quantize_config.json"
+            ],
+            "family_identity_allowed_values": {
+              "quant_method": [
+                "gptq"
+              ]
+            },
+            "family_identity_config_fields": [
+              "quant_method"
+            ],
+            "family_identity_config_keys": {
+              "quant_method": [
+                "quant_method"
+              ]
+            },
+            "family_identity_config_types": {
+              "quant_method": "string"
+            },
+            "group_size_modes": [
+              "positive"
+            ],
+            "packed_integer_dtype": "I32",
+            "required_config_fields": [
+              "bits",
+              "group_size",
+              "desc_act"
+            ],
+            "required_config_types": {
+              "bits": "integer",
+              "desc_act": "boolean",
+              "group_size": "integer"
+            },
+            "required_tensor_kinds": [
+              "qweight",
+              "qzeros",
+              "scales"
+            ],
+            "unsupported_nonempty_config_fields": [
+              "dynamic",
+              "modules_in_block_to_quantize",
+              "lm_head"
+            ]
+          },
+          "layer_count": null,
+          "layer_count_field": "num_hidden_layers",
+          "max_layer_count": 512,
+          "model_type": "qwen2",
+          "observed_tensor_group_count": 1,
+          "reason": "num_hidden_layers is required to prove tensor-group coverage",
+          "required_group_templates": [
+            "model.layers.{layer}.self_attn.q_proj",
+            "model.layers.{layer}.self_attn.k_proj",
+            "model.layers.{layer}.self_attn.v_proj",
+            "model.layers.{layer}.self_attn.o_proj",
+            "model.layers.{layer}.mlp.gate_proj",
+            "model.layers.{layer}.mlp.up_proj",
+            "model.layers.{layer}.mlp.down_proj"
+          ],
+          "ruleset_id": "metax-route-b-static",
+          "ruleset_sha256": "919cfed76d85b5cfe55f006812df85e6b0eca19a0a64bec229ed15e7857655d8",
+          "ruleset_version": "1.0.0",
+          "status": "UNKNOWN"
+        },
         "quant_tensor_counts": {
           "qweight": 1,
           "qzeros": 1,
           "scales": 1
         }
       },
-      "message": "GPTQ tensor name and set checks passed",
+      "message": "tensor sets are internally grouped but full model coverage is unproven",
       "remediation": null,
       "rule_id": "MXPF-WEIGHT-001",
-      "severity": "info",
+      "severity": "warning",
       "source_ids": [],
-      "status": "PASS"
+      "status": "UNKNOWN"
     },
     {
       "category": "structure_integrity",
       "details": {
         "internal_stage": "model",
-        "legacy_rule_id": "MXPF-WEIGHT-002"
+        "legacy_rule_id": "MXPF-WEIGHT-002",
+        "text": "num_hidden_layers is required to prove tensor-group coverage"
       },
       "evidence_refs": [
         "artifact:tensor-manifest"
       ],
-      "finding_id": "finding:007",
+      "finding_id": "finding:004",
       "inputs": {
         "bits": 4,
+        "format_contract": {
+          "architecture": "Qwen2ForCausalLM",
+          "checkpoint_format": "gptq",
+          "constraint": {
+            "accepted_config_keys": {
+              "bits": [
+                "bits"
+              ],
+              "desc_act": [
+                "desc_act"
+              ],
+              "group_size": [
+                "group_size"
+              ]
+            },
+            "allowed_bits": [
+              2,
+              4,
+              8
+            ],
+            "allowed_config_values": {},
+            "allowed_explicit_checkpoint_formats": [
+              "gptq",
+              "auto_gptq"
+            ],
+            "allowed_scale_dtypes": [
+              "F16",
+              "BF16",
+              "F32"
+            ],
+            "embedded_config_source": "config.json#quantization_config",
+            "fallback_requires_exactly_one": true,
+            "fallback_sidecar_filenames": [
+              "quantize_config.json"
+            ],
+            "family_identity_allowed_values": {
+              "quant_method": [
+                "gptq"
+              ]
+            },
+            "family_identity_config_fields": [
+              "quant_method"
+            ],
+            "family_identity_config_keys": {
+              "quant_method": [
+                "quant_method"
+              ]
+            },
+            "family_identity_config_types": {
+              "quant_method": "string"
+            },
+            "group_size_modes": [
+              "positive"
+            ],
+            "packed_integer_dtype": "I32",
+            "required_config_fields": [
+              "bits",
+              "group_size",
+              "desc_act"
+            ],
+            "required_config_types": {
+              "bits": "integer",
+              "desc_act": "boolean",
+              "group_size": "integer"
+            },
+            "required_tensor_kinds": [
+              "qweight",
+              "qzeros",
+              "scales"
+            ],
+            "unsupported_nonempty_config_fields": [
+              "dynamic",
+              "modules_in_block_to_quantize",
+              "lm_head"
+            ]
+          },
+          "contract_id": "qwen2-dense-projection-layout-v1",
+          "contract_sources": [
+            {
+              "revision": "8cb5963cc22174954e7dca2c0a3320b7dc2f4edc",
+              "sha256": "a59fa06524227361fb401baf4d177124a27aec146bc01ec931235a9abbab17cb",
+              "source_id": "transformers-4.57.1-qwen2-layout",
+              "title": "Transformers 4.57.1 Qwen2 attention, MLP, and decoder-layer definitions",
+              "uri": "https://github.com/huggingface/transformers/blob/v4.57.1/src/transformers/models/qwen2/modeling_qwen2.py"
+            },
+            {
+              "revision": "b31e9326a7d9394aab8c767f8ebe225c65594b60",
+              "sha256": "658fe59c20c5df76e86aa17dbb70cf5770fdf8a589dfb311afc6a6282f5a551a",
+              "source_id": "vllm-0.17.0-base-config",
+              "title": "vLLM 0.17.0 quantization base configuration interface",
+              "uri": "https://github.com/vllm-project/vllm/blob/b31e9326a7d9394aab8c767f8ebe225c65594b60/vllm/model_executor/layers/quantization/base_config.py"
+            },
+            {
+              "revision": "b31e9326a7d9394aab8c767f8ebe225c65594b60",
+              "sha256": "a6f583476549b718d5b0e900a128c26796dd9af30796255cb4dd187d43f82e52",
+              "source_id": "vllm-0.17.0-weight-utils",
+              "title": "vLLM 0.17.0 quantization configuration source selection",
+              "uri": "https://github.com/vllm-project/vllm/blob/b31e9326a7d9394aab8c767f8ebe225c65594b60/vllm/model_executor/model_loader/weight_utils.py"
+            },
+            {
+              "revision": "b31e9326a7d9394aab8c767f8ebe225c65594b60",
+              "sha256": "a2c15bbd49ae237ab340536223f6a59b29c9efb449878084eca3f59c36e600e0",
+              "source_id": "vllm-0.17.0-model-config",
+              "title": "vLLM 0.17.0 model quantization and parallel configuration",
+              "uri": "https://github.com/vllm-project/vllm/blob/b31e9326a7d9394aab8c767f8ebe225c65594b60/vllm/config/model.py"
+            },
+            {
+              "revision": "bcf2be96120005e9aea171927f85055a6a5c0cf6",
+              "sha256": "658fe59c20c5df76e86aa17dbb70cf5770fdf8a589dfb311afc6a6282f5a551a",
+              "source_id": "vllm-0.18.0-base-config",
+              "title": "vLLM 0.18.0 quantization base configuration interface",
+              "uri": "https://github.com/vllm-project/vllm/blob/bcf2be96120005e9aea171927f85055a6a5c0cf6/vllm/model_executor/layers/quantization/base_config.py"
+            },
+            {
+              "revision": "bcf2be96120005e9aea171927f85055a6a5c0cf6",
+              "sha256": "e7c4934a6fea0f6a3a5116d88221f24904bc34106890ac6e524051886239f46d",
+              "source_id": "vllm-0.18.0-weight-utils",
+              "title": "vLLM 0.18.0 quantization configuration source selection",
+              "uri": "https://github.com/vllm-project/vllm/blob/bcf2be96120005e9aea171927f85055a6a5c0cf6/vllm/model_executor/model_loader/weight_utils.py"
+            },
+            {
+              "revision": "bcf2be96120005e9aea171927f85055a6a5c0cf6",
+              "sha256": "7cd5f1fa1bbeb81b42b9a7263f242b612970311e4d755bd31ced0ad34c97efe0",
+              "source_id": "vllm-0.18.0-model-config",
+              "title": "vLLM 0.18.0 model quantization and parallel configuration",
+              "uri": "https://github.com/vllm-project/vllm/blob/bcf2be96120005e9aea171927f85055a6a5c0cf6/vllm/config/model.py"
+            },
+            {
+              "revision": "2a69949bdadf0e8942b7a1619b229cb475beef20",
+              "sha256": "658fe59c20c5df76e86aa17dbb70cf5770fdf8a589dfb311afc6a6282f5a551a",
+              "source_id": "vllm-0.19.0-base-config",
+              "title": "vLLM 0.19.0 quantization base configuration interface",
+              "uri": "https://github.com/vllm-project/vllm/blob/2a69949bdadf0e8942b7a1619b229cb475beef20/vllm/model_executor/layers/quantization/base_config.py"
+            },
+            {
+              "revision": "2a69949bdadf0e8942b7a1619b229cb475beef20",
+              "sha256": "92c0b8ac8c6ae309af383fa6b2896a6d825ed8cd7995b6788741c25d6b83134e",
+              "source_id": "vllm-0.19.0-weight-utils",
+              "title": "vLLM 0.19.0 quantization configuration source selection",
+              "uri": "https://github.com/vllm-project/vllm/blob/2a69949bdadf0e8942b7a1619b229cb475beef20/vllm/model_executor/model_loader/weight_utils.py"
+            },
+            {
+              "revision": "2a69949bdadf0e8942b7a1619b229cb475beef20",
+              "sha256": "d712dc1e9856cfc839832745254957e3c135c8693310abd54670fde97a01de81",
+              "source_id": "vllm-0.19.0-model-config",
+              "title": "vLLM 0.19.0 model quantization and parallel configuration",
+              "uri": "https://github.com/vllm-project/vllm/blob/2a69949bdadf0e8942b7a1619b229cb475beef20/vllm/config/model.py"
+            },
+            {
+              "revision": "88d34c6409e9fb3c7b8ca0c04756f061d2099eb1",
+              "sha256": "161ed86b388bf0046aa48d81965ae9f030fff41c3272cc25fb3b77dc1e55e5ca",
+              "source_id": "vllm-0.20.0-base-config",
+              "title": "vLLM 0.20.0 quantization base configuration interface",
+              "uri": "https://github.com/vllm-project/vllm/blob/88d34c6409e9fb3c7b8ca0c04756f061d2099eb1/vllm/model_executor/layers/quantization/base_config.py"
+            },
+            {
+              "revision": "88d34c6409e9fb3c7b8ca0c04756f061d2099eb1",
+              "sha256": "eac985cbab1b3ddfcfa170c236b82ee0a78e3d70291e633c243a848f93a5d6e1",
+              "source_id": "vllm-0.20.0-weight-utils",
+              "title": "vLLM 0.20.0 quantization configuration source selection",
+              "uri": "https://github.com/vllm-project/vllm/blob/88d34c6409e9fb3c7b8ca0c04756f061d2099eb1/vllm/model_executor/model_loader/weight_utils.py"
+            },
+            {
+              "revision": "88d34c6409e9fb3c7b8ca0c04756f061d2099eb1",
+              "sha256": "bae5239e76832af767eac3d250fcf8da7986fef0605a4eebaee7bc6a125a3cc6",
+              "source_id": "vllm-0.20.0-model-config",
+              "title": "vLLM 0.20.0 model quantization and parallel configuration",
+              "uri": "https://github.com/vllm-project/vllm/blob/88d34c6409e9fb3c7b8ca0c04756f061d2099eb1/vllm/config/model.py"
+            },
+            {
+              "revision": "b31e9326a7d9394aab8c767f8ebe225c65594b60",
+              "sha256": "8e08411169fad27985d729aadaf1538bdd736cad5ba90d243b06e9e6e9ca9702",
+              "source_id": "vllm-0.17.0-gptq",
+              "title": "vLLM 0.17.0 GPTQLinearMethod.create_weights",
+              "uri": "https://github.com/vllm-project/vllm/blob/b31e9326a7d9394aab8c767f8ebe225c65594b60/vllm/model_executor/layers/quantization/gptq.py#L221-L245"
+            },
+            {
+              "revision": "b31e9326a7d9394aab8c767f8ebe225c65594b60",
+              "sha256": "e0dcab1b6fb1c00546bbd6394d10dd8e4da17044502575028c30cc2500a9ac60",
+              "source_id": "vllm-0.17.0-awq",
+              "title": "vLLM 0.17.0 AWQLinearMethod.create_weights",
+              "uri": "https://github.com/vllm-project/vllm/blob/b31e9326a7d9394aab8c767f8ebe225c65594b60/vllm/model_executor/layers/quantization/awq.py#L161-L188"
+            },
+            {
+              "revision": "bcf2be96120005e9aea171927f85055a6a5c0cf6",
+              "sha256": "8e08411169fad27985d729aadaf1538bdd736cad5ba90d243b06e9e6e9ca9702",
+              "source_id": "vllm-0.18.0-gptq",
+              "title": "vLLM 0.18.0 GPTQLinearMethod.create_weights",
+              "uri": "https://github.com/vllm-project/vllm/blob/bcf2be96120005e9aea171927f85055a6a5c0cf6/vllm/model_executor/layers/quantization/gptq.py#L221-L245"
+            },
+            {
+              "revision": "bcf2be96120005e9aea171927f85055a6a5c0cf6",
+              "sha256": "e0dcab1b6fb1c00546bbd6394d10dd8e4da17044502575028c30cc2500a9ac60",
+              "source_id": "vllm-0.18.0-awq",
+              "title": "vLLM 0.18.0 AWQLinearMethod.create_weights",
+              "uri": "https://github.com/vllm-project/vllm/blob/bcf2be96120005e9aea171927f85055a6a5c0cf6/vllm/model_executor/layers/quantization/awq.py#L161-L188"
+            },
+            {
+              "revision": "2a69949bdadf0e8942b7a1619b229cb475beef20",
+              "sha256": "8e08411169fad27985d729aadaf1538bdd736cad5ba90d243b06e9e6e9ca9702",
+              "source_id": "vllm-0.19.0-gptq",
+              "title": "vLLM 0.19.0 GPTQLinearMethod.create_weights",
+              "uri": "https://github.com/vllm-project/vllm/blob/2a69949bdadf0e8942b7a1619b229cb475beef20/vllm/model_executor/layers/quantization/gptq.py#L221-L245"
+            },
+            {
+              "revision": "2a69949bdadf0e8942b7a1619b229cb475beef20",
+              "sha256": "e0dcab1b6fb1c00546bbd6394d10dd8e4da17044502575028c30cc2500a9ac60",
+              "source_id": "vllm-0.19.0-awq",
+              "title": "vLLM 0.19.0 AWQLinearMethod.create_weights",
+              "uri": "https://github.com/vllm-project/vllm/blob/2a69949bdadf0e8942b7a1619b229cb475beef20/vllm/model_executor/layers/quantization/awq.py#L161-L188"
+            },
+            {
+              "revision": "88d34c6409e9fb3c7b8ca0c04756f061d2099eb1",
+              "sha256": "ece6eed7089817ea189890575317f57601a06301ab3a111cf142d7daf5980289",
+              "source_id": "vllm-0.20.0-gptq",
+              "title": "vLLM 0.20.0 GPTQLinearMethod.create_weights",
+              "uri": "https://github.com/vllm-project/vllm/blob/88d34c6409e9fb3c7b8ca0c04756f061d2099eb1/vllm/model_executor/layers/quantization/gptq.py#L227-L251"
+            },
+            {
+              "revision": "88d34c6409e9fb3c7b8ca0c04756f061d2099eb1",
+              "sha256": "6de8b5770c90bc3e5f42cbc90fe6635b28c80261ed9b96be87970d93e0e35c93",
+              "source_id": "vllm-0.20.0-awq",
+              "title": "vLLM 0.20.0 AWQLinearMethod.create_weights",
+              "uri": "https://github.com/vllm-project/vllm/blob/88d34c6409e9fb3c7b8ca0c04756f061d2099eb1/vllm/model_executor/layers/quantization/awq.py#L168-L195"
+            },
+            {
+              "revision": "14d1f8889bf08c3a368f572d885d04f95ea88dfb",
+              "sha256": "855e95ea94ef4d4d8f4be7893f422d66606642b97dcc6f47c9dcfeb882d4fb5b",
+              "source_id": "vllm-metax-0.17.0-gptq-adapter",
+              "title": "vLLM-MetaX 0.17.0 GPTQ adapter",
+              "uri": "https://github.com/MetaX-MACA/vLLM-metax/blob/14d1f8889bf08c3a368f572d885d04f95ea88dfb/vllm_metax/quant_config/gptq.py"
+            },
+            {
+              "revision": "14d1f8889bf08c3a368f572d885d04f95ea88dfb",
+              "sha256": "1e15cb94ca4279781f9771e3cf341f4ec149593a4185482bc3349a41e2689c99",
+              "source_id": "vllm-metax-0.17.0-awq-adapter",
+              "title": "vLLM-MetaX 0.17.0 AWQ adapter",
+              "uri": "https://github.com/MetaX-MACA/vLLM-metax/blob/14d1f8889bf08c3a368f572d885d04f95ea88dfb/vllm_metax/quant_config/awq.py"
+            },
+            {
+              "revision": "d439f38762777498e6293c9ee32a07287d959ae9",
+              "sha256": "855e95ea94ef4d4d8f4be7893f422d66606642b97dcc6f47c9dcfeb882d4fb5b",
+              "source_id": "vllm-metax-0.18.0-gptq-adapter",
+              "title": "vLLM-MetaX 0.18.0 GPTQ adapter",
+              "uri": "https://github.com/MetaX-MACA/vLLM-metax/blob/d439f38762777498e6293c9ee32a07287d959ae9/vllm_metax/quant_config/gptq.py"
+            },
+            {
+              "revision": "d439f38762777498e6293c9ee32a07287d959ae9",
+              "sha256": "1e15cb94ca4279781f9771e3cf341f4ec149593a4185482bc3349a41e2689c99",
+              "source_id": "vllm-metax-0.18.0-awq-adapter",
+              "title": "vLLM-MetaX 0.18.0 AWQ adapter",
+              "uri": "https://github.com/MetaX-MACA/vLLM-metax/blob/d439f38762777498e6293c9ee32a07287d959ae9/vllm_metax/quant_config/awq.py"
+            },
+            {
+              "revision": "cfbfef3d80518a14995b4a9cf46fae2565b01ff7",
+              "sha256": "855e95ea94ef4d4d8f4be7893f422d66606642b97dcc6f47c9dcfeb882d4fb5b",
+              "source_id": "vllm-metax-0.19.0-gptq-adapter",
+              "title": "vLLM-MetaX 0.19.0 GPTQ adapter",
+              "uri": "https://github.com/MetaX-MACA/vLLM-metax/blob/cfbfef3d80518a14995b4a9cf46fae2565b01ff7/vllm_metax/quant_config/gptq.py"
+            },
+            {
+              "revision": "cfbfef3d80518a14995b4a9cf46fae2565b01ff7",
+              "sha256": "1e15cb94ca4279781f9771e3cf341f4ec149593a4185482bc3349a41e2689c99",
+              "source_id": "vllm-metax-0.19.0-awq-adapter",
+              "title": "vLLM-MetaX 0.19.0 AWQ adapter",
+              "uri": "https://github.com/MetaX-MACA/vLLM-metax/blob/cfbfef3d80518a14995b4a9cf46fae2565b01ff7/vllm_metax/quant_config/awq.py"
+            },
+            {
+              "revision": "600f6b6dd5906c2253da2626e75efad410b9f3f6",
+              "sha256": "855e95ea94ef4d4d8f4be7893f422d66606642b97dcc6f47c9dcfeb882d4fb5b",
+              "source_id": "vllm-metax-0.20.0-gptq-adapter",
+              "title": "vLLM-MetaX 0.20.0 GPTQ adapter",
+              "uri": "https://github.com/MetaX-MACA/vLLM-metax/blob/600f6b6dd5906c2253da2626e75efad410b9f3f6/vllm_metax/quant_config/gptq.py"
+            },
+            {
+              "revision": "600f6b6dd5906c2253da2626e75efad410b9f3f6",
+              "sha256": "1e15cb94ca4279781f9771e3cf341f4ec149593a4185482bc3349a41e2689c99",
+              "source_id": "vllm-metax-0.20.0-awq-adapter",
+              "title": "vLLM-MetaX 0.20.0 AWQ adapter",
+              "uri": "https://github.com/MetaX-MACA/vLLM-metax/blob/600f6b6dd5906c2253da2626e75efad410b9f3f6/vllm_metax/quant_config/awq.py"
+            }
+          ],
+          "family": "gptq",
+          "model_type": "qwen2",
+          "observed_config": {
+            "bits": 4,
+            "desc_act": false,
+            "group_size": 128,
+            "quant_method": "gptq"
+          },
+          "reason": "quantization configuration matches the reviewed format contract",
+          "ruleset_id": "metax-route-b-static",
+          "ruleset_sha256": "919cfed76d85b5cfe55f006812df85e6b0eca19a0a64bec229ed15e7857655d8",
+          "ruleset_version": "1.0.0",
+          "selected_config_keys": {
+            "bits": "bits",
+            "desc_act": "desc_act",
+            "group_size": "group_size",
+            "quant_method": "quant_method"
+          },
+          "status": "PASS"
+        },
         "format_invariant": "auto-gptq-dense",
         "group_size": 128,
-        "target_tp_partition": {
-          "applicable_vllm_versions": "stable 0.17.x",
+        "layout_coverage": {
           "architecture": "Qwen2ForCausalLM",
-          "contract_id": "vllm-0.17-gptq-input-group-partition",
-          "contract_source": "vLLM 0.17 GPTQLinearMethod.create_weights: input_size_per_partition % group_size == 0",
+          "contract_id": "qwen2-dense-projection-layout-v1",
+          "contract_sources": [
+            {
+              "revision": "8cb5963cc22174954e7dca2c0a3320b7dc2f4edc",
+              "sha256": "a59fa06524227361fb401baf4d177124a27aec146bc01ec931235a9abbab17cb",
+              "source_id": "transformers-4.57.1-qwen2-layout",
+              "title": "Transformers 4.57.1 Qwen2 attention, MLP, and decoder-layer definitions",
+              "uri": "https://github.com/huggingface/transformers/blob/v4.57.1/src/transformers/models/qwen2/modeling_qwen2.py"
+            },
+            {
+              "revision": "b31e9326a7d9394aab8c767f8ebe225c65594b60",
+              "sha256": "658fe59c20c5df76e86aa17dbb70cf5770fdf8a589dfb311afc6a6282f5a551a",
+              "source_id": "vllm-0.17.0-base-config",
+              "title": "vLLM 0.17.0 quantization base configuration interface",
+              "uri": "https://github.com/vllm-project/vllm/blob/b31e9326a7d9394aab8c767f8ebe225c65594b60/vllm/model_executor/layers/quantization/base_config.py"
+            },
+            {
+              "revision": "b31e9326a7d9394aab8c767f8ebe225c65594b60",
+              "sha256": "a6f583476549b718d5b0e900a128c26796dd9af30796255cb4dd187d43f82e52",
+              "source_id": "vllm-0.17.0-weight-utils",
+              "title": "vLLM 0.17.0 quantization configuration source selection",
+              "uri": "https://github.com/vllm-project/vllm/blob/b31e9326a7d9394aab8c767f8ebe225c65594b60/vllm/model_executor/model_loader/weight_utils.py"
+            },
+            {
+              "revision": "b31e9326a7d9394aab8c767f8ebe225c65594b60",
+              "sha256": "a2c15bbd49ae237ab340536223f6a59b29c9efb449878084eca3f59c36e600e0",
+              "source_id": "vllm-0.17.0-model-config",
+              "title": "vLLM 0.17.0 model quantization and parallel configuration",
+              "uri": "https://github.com/vllm-project/vllm/blob/b31e9326a7d9394aab8c767f8ebe225c65594b60/vllm/config/model.py"
+            },
+            {
+              "revision": "bcf2be96120005e9aea171927f85055a6a5c0cf6",
+              "sha256": "658fe59c20c5df76e86aa17dbb70cf5770fdf8a589dfb311afc6a6282f5a551a",
+              "source_id": "vllm-0.18.0-base-config",
+              "title": "vLLM 0.18.0 quantization base configuration interface",
+              "uri": "https://github.com/vllm-project/vllm/blob/bcf2be96120005e9aea171927f85055a6a5c0cf6/vllm/model_executor/layers/quantization/base_config.py"
+            },
+            {
+              "revision": "bcf2be96120005e9aea171927f85055a6a5c0cf6",
+              "sha256": "e7c4934a6fea0f6a3a5116d88221f24904bc34106890ac6e524051886239f46d",
+              "source_id": "vllm-0.18.0-weight-utils",
+              "title": "vLLM 0.18.0 quantization configuration source selection",
+              "uri": "https://github.com/vllm-project/vllm/blob/bcf2be96120005e9aea171927f85055a6a5c0cf6/vllm/model_executor/model_loader/weight_utils.py"
+            },
+            {
+              "revision": "bcf2be96120005e9aea171927f85055a6a5c0cf6",
+              "sha256": "7cd5f1fa1bbeb81b42b9a7263f242b612970311e4d755bd31ced0ad34c97efe0",
+              "source_id": "vllm-0.18.0-model-config",
+              "title": "vLLM 0.18.0 model quantization and parallel configuration",
+              "uri": "https://github.com/vllm-project/vllm/blob/bcf2be96120005e9aea171927f85055a6a5c0cf6/vllm/config/model.py"
+            },
+            {
+              "revision": "2a69949bdadf0e8942b7a1619b229cb475beef20",
+              "sha256": "658fe59c20c5df76e86aa17dbb70cf5770fdf8a589dfb311afc6a6282f5a551a",
+              "source_id": "vllm-0.19.0-base-config",
+              "title": "vLLM 0.19.0 quantization base configuration interface",
+              "uri": "https://github.com/vllm-project/vllm/blob/2a69949bdadf0e8942b7a1619b229cb475beef20/vllm/model_executor/layers/quantization/base_config.py"
+            },
+            {
+              "revision": "2a69949bdadf0e8942b7a1619b229cb475beef20",
+              "sha256": "92c0b8ac8c6ae309af383fa6b2896a6d825ed8cd7995b6788741c25d6b83134e",
+              "source_id": "vllm-0.19.0-weight-utils",
+              "title": "vLLM 0.19.0 quantization configuration source selection",
+              "uri": "https://github.com/vllm-project/vllm/blob/2a69949bdadf0e8942b7a1619b229cb475beef20/vllm/model_executor/model_loader/weight_utils.py"
+            },
+            {
+              "revision": "2a69949bdadf0e8942b7a1619b229cb475beef20",
+              "sha256": "d712dc1e9856cfc839832745254957e3c135c8693310abd54670fde97a01de81",
+              "source_id": "vllm-0.19.0-model-config",
+              "title": "vLLM 0.19.0 model quantization and parallel configuration",
+              "uri": "https://github.com/vllm-project/vllm/blob/2a69949bdadf0e8942b7a1619b229cb475beef20/vllm/config/model.py"
+            },
+            {
+              "revision": "88d34c6409e9fb3c7b8ca0c04756f061d2099eb1",
+              "sha256": "161ed86b388bf0046aa48d81965ae9f030fff41c3272cc25fb3b77dc1e55e5ca",
+              "source_id": "vllm-0.20.0-base-config",
+              "title": "vLLM 0.20.0 quantization base configuration interface",
+              "uri": "https://github.com/vllm-project/vllm/blob/88d34c6409e9fb3c7b8ca0c04756f061d2099eb1/vllm/model_executor/layers/quantization/base_config.py"
+            },
+            {
+              "revision": "88d34c6409e9fb3c7b8ca0c04756f061d2099eb1",
+              "sha256": "eac985cbab1b3ddfcfa170c236b82ee0a78e3d70291e633c243a848f93a5d6e1",
+              "source_id": "vllm-0.20.0-weight-utils",
+              "title": "vLLM 0.20.0 quantization configuration source selection",
+              "uri": "https://github.com/vllm-project/vllm/blob/88d34c6409e9fb3c7b8ca0c04756f061d2099eb1/vllm/model_executor/model_loader/weight_utils.py"
+            },
+            {
+              "revision": "88d34c6409e9fb3c7b8ca0c04756f061d2099eb1",
+              "sha256": "bae5239e76832af767eac3d250fcf8da7986fef0605a4eebaee7bc6a125a3cc6",
+              "source_id": "vllm-0.20.0-model-config",
+              "title": "vLLM 0.20.0 model quantization and parallel configuration",
+              "uri": "https://github.com/vllm-project/vllm/blob/88d34c6409e9fb3c7b8ca0c04756f061d2099eb1/vllm/config/model.py"
+            },
+            {
+              "revision": "b31e9326a7d9394aab8c767f8ebe225c65594b60",
+              "sha256": "8e08411169fad27985d729aadaf1538bdd736cad5ba90d243b06e9e6e9ca9702",
+              "source_id": "vllm-0.17.0-gptq",
+              "title": "vLLM 0.17.0 GPTQLinearMethod.create_weights",
+              "uri": "https://github.com/vllm-project/vllm/blob/b31e9326a7d9394aab8c767f8ebe225c65594b60/vllm/model_executor/layers/quantization/gptq.py#L221-L245"
+            },
+            {
+              "revision": "b31e9326a7d9394aab8c767f8ebe225c65594b60",
+              "sha256": "e0dcab1b6fb1c00546bbd6394d10dd8e4da17044502575028c30cc2500a9ac60",
+              "source_id": "vllm-0.17.0-awq",
+              "title": "vLLM 0.17.0 AWQLinearMethod.create_weights",
+              "uri": "https://github.com/vllm-project/vllm/blob/b31e9326a7d9394aab8c767f8ebe225c65594b60/vllm/model_executor/layers/quantization/awq.py#L161-L188"
+            },
+            {
+              "revision": "bcf2be96120005e9aea171927f85055a6a5c0cf6",
+              "sha256": "8e08411169fad27985d729aadaf1538bdd736cad5ba90d243b06e9e6e9ca9702",
+              "source_id": "vllm-0.18.0-gptq",
+              "title": "vLLM 0.18.0 GPTQLinearMethod.create_weights",
+              "uri": "https://github.com/vllm-project/vllm/blob/bcf2be96120005e9aea171927f85055a6a5c0cf6/vllm/model_executor/layers/quantization/gptq.py#L221-L245"
+            },
+            {
+              "revision": "bcf2be96120005e9aea171927f85055a6a5c0cf6",
+              "sha256": "e0dcab1b6fb1c00546bbd6394d10dd8e4da17044502575028c30cc2500a9ac60",
+              "source_id": "vllm-0.18.0-awq",
+              "title": "vLLM 0.18.0 AWQLinearMethod.create_weights",
+              "uri": "https://github.com/vllm-project/vllm/blob/bcf2be96120005e9aea171927f85055a6a5c0cf6/vllm/model_executor/layers/quantization/awq.py#L161-L188"
+            },
+            {
+              "revision": "2a69949bdadf0e8942b7a1619b229cb475beef20",
+              "sha256": "8e08411169fad27985d729aadaf1538bdd736cad5ba90d243b06e9e6e9ca9702",
+              "source_id": "vllm-0.19.0-gptq",
+              "title": "vLLM 0.19.0 GPTQLinearMethod.create_weights",
+              "uri": "https://github.com/vllm-project/vllm/blob/2a69949bdadf0e8942b7a1619b229cb475beef20/vllm/model_executor/layers/quantization/gptq.py#L221-L245"
+            },
+            {
+              "revision": "2a69949bdadf0e8942b7a1619b229cb475beef20",
+              "sha256": "e0dcab1b6fb1c00546bbd6394d10dd8e4da17044502575028c30cc2500a9ac60",
+              "source_id": "vllm-0.19.0-awq",
+              "title": "vLLM 0.19.0 AWQLinearMethod.create_weights",
+              "uri": "https://github.com/vllm-project/vllm/blob/2a69949bdadf0e8942b7a1619b229cb475beef20/vllm/model_executor/layers/quantization/awq.py#L161-L188"
+            },
+            {
+              "revision": "88d34c6409e9fb3c7b8ca0c04756f061d2099eb1",
+              "sha256": "ece6eed7089817ea189890575317f57601a06301ab3a111cf142d7daf5980289",
+              "source_id": "vllm-0.20.0-gptq",
+              "title": "vLLM 0.20.0 GPTQLinearMethod.create_weights",
+              "uri": "https://github.com/vllm-project/vllm/blob/88d34c6409e9fb3c7b8ca0c04756f061d2099eb1/vllm/model_executor/layers/quantization/gptq.py#L227-L251"
+            },
+            {
+              "revision": "88d34c6409e9fb3c7b8ca0c04756f061d2099eb1",
+              "sha256": "6de8b5770c90bc3e5f42cbc90fe6635b28c80261ed9b96be87970d93e0e35c93",
+              "source_id": "vllm-0.20.0-awq",
+              "title": "vLLM 0.20.0 AWQLinearMethod.create_weights",
+              "uri": "https://github.com/vllm-project/vllm/blob/88d34c6409e9fb3c7b8ca0c04756f061d2099eb1/vllm/model_executor/layers/quantization/awq.py#L168-L195"
+            },
+            {
+              "revision": "14d1f8889bf08c3a368f572d885d04f95ea88dfb",
+              "sha256": "855e95ea94ef4d4d8f4be7893f422d66606642b97dcc6f47c9dcfeb882d4fb5b",
+              "source_id": "vllm-metax-0.17.0-gptq-adapter",
+              "title": "vLLM-MetaX 0.17.0 GPTQ adapter",
+              "uri": "https://github.com/MetaX-MACA/vLLM-metax/blob/14d1f8889bf08c3a368f572d885d04f95ea88dfb/vllm_metax/quant_config/gptq.py"
+            },
+            {
+              "revision": "14d1f8889bf08c3a368f572d885d04f95ea88dfb",
+              "sha256": "1e15cb94ca4279781f9771e3cf341f4ec149593a4185482bc3349a41e2689c99",
+              "source_id": "vllm-metax-0.17.0-awq-adapter",
+              "title": "vLLM-MetaX 0.17.0 AWQ adapter",
+              "uri": "https://github.com/MetaX-MACA/vLLM-metax/blob/14d1f8889bf08c3a368f572d885d04f95ea88dfb/vllm_metax/quant_config/awq.py"
+            },
+            {
+              "revision": "d439f38762777498e6293c9ee32a07287d959ae9",
+              "sha256": "855e95ea94ef4d4d8f4be7893f422d66606642b97dcc6f47c9dcfeb882d4fb5b",
+              "source_id": "vllm-metax-0.18.0-gptq-adapter",
+              "title": "vLLM-MetaX 0.18.0 GPTQ adapter",
+              "uri": "https://github.com/MetaX-MACA/vLLM-metax/blob/d439f38762777498e6293c9ee32a07287d959ae9/vllm_metax/quant_config/gptq.py"
+            },
+            {
+              "revision": "d439f38762777498e6293c9ee32a07287d959ae9",
+              "sha256": "1e15cb94ca4279781f9771e3cf341f4ec149593a4185482bc3349a41e2689c99",
+              "source_id": "vllm-metax-0.18.0-awq-adapter",
+              "title": "vLLM-MetaX 0.18.0 AWQ adapter",
+              "uri": "https://github.com/MetaX-MACA/vLLM-metax/blob/d439f38762777498e6293c9ee32a07287d959ae9/vllm_metax/quant_config/awq.py"
+            },
+            {
+              "revision": "cfbfef3d80518a14995b4a9cf46fae2565b01ff7",
+              "sha256": "855e95ea94ef4d4d8f4be7893f422d66606642b97dcc6f47c9dcfeb882d4fb5b",
+              "source_id": "vllm-metax-0.19.0-gptq-adapter",
+              "title": "vLLM-MetaX 0.19.0 GPTQ adapter",
+              "uri": "https://github.com/MetaX-MACA/vLLM-metax/blob/cfbfef3d80518a14995b4a9cf46fae2565b01ff7/vllm_metax/quant_config/gptq.py"
+            },
+            {
+              "revision": "cfbfef3d80518a14995b4a9cf46fae2565b01ff7",
+              "sha256": "1e15cb94ca4279781f9771e3cf341f4ec149593a4185482bc3349a41e2689c99",
+              "source_id": "vllm-metax-0.19.0-awq-adapter",
+              "title": "vLLM-MetaX 0.19.0 AWQ adapter",
+              "uri": "https://github.com/MetaX-MACA/vLLM-metax/blob/cfbfef3d80518a14995b4a9cf46fae2565b01ff7/vllm_metax/quant_config/awq.py"
+            },
+            {
+              "revision": "600f6b6dd5906c2253da2626e75efad410b9f3f6",
+              "sha256": "855e95ea94ef4d4d8f4be7893f422d66606642b97dcc6f47c9dcfeb882d4fb5b",
+              "source_id": "vllm-metax-0.20.0-gptq-adapter",
+              "title": "vLLM-MetaX 0.20.0 GPTQ adapter",
+              "uri": "https://github.com/MetaX-MACA/vLLM-metax/blob/600f6b6dd5906c2253da2626e75efad410b9f3f6/vllm_metax/quant_config/gptq.py"
+            },
+            {
+              "revision": "600f6b6dd5906c2253da2626e75efad410b9f3f6",
+              "sha256": "1e15cb94ca4279781f9771e3cf341f4ec149593a4185482bc3349a41e2689c99",
+              "source_id": "vllm-metax-0.20.0-awq-adapter",
+              "title": "vLLM-MetaX 0.20.0 AWQ adapter",
+              "uri": "https://github.com/MetaX-MACA/vLLM-metax/blob/600f6b6dd5906c2253da2626e75efad410b9f3f6/vllm_metax/quant_config/awq.py"
+            }
+          ],
+          "family": "gptq",
+          "format_constraints": {
+            "accepted_config_keys": {
+              "bits": [
+                "bits"
+              ],
+              "desc_act": [
+                "desc_act"
+              ],
+              "group_size": [
+                "group_size"
+              ]
+            },
+            "allowed_bits": [
+              2,
+              4,
+              8
+            ],
+            "allowed_config_values": {},
+            "allowed_explicit_checkpoint_formats": [
+              "gptq",
+              "auto_gptq"
+            ],
+            "allowed_scale_dtypes": [
+              "F16",
+              "BF16",
+              "F32"
+            ],
+            "embedded_config_source": "config.json#quantization_config",
+            "fallback_requires_exactly_one": true,
+            "fallback_sidecar_filenames": [
+              "quantize_config.json"
+            ],
+            "family_identity_allowed_values": {
+              "quant_method": [
+                "gptq"
+              ]
+            },
+            "family_identity_config_fields": [
+              "quant_method"
+            ],
+            "family_identity_config_keys": {
+              "quant_method": [
+                "quant_method"
+              ]
+            },
+            "family_identity_config_types": {
+              "quant_method": "string"
+            },
+            "group_size_modes": [
+              "positive"
+            ],
+            "packed_integer_dtype": "I32",
+            "required_config_fields": [
+              "bits",
+              "group_size",
+              "desc_act"
+            ],
+            "required_config_types": {
+              "bits": "integer",
+              "desc_act": "boolean",
+              "group_size": "integer"
+            },
+            "required_tensor_kinds": [
+              "qweight",
+              "qzeros",
+              "scales"
+            ],
+            "unsupported_nonempty_config_fields": [
+              "dynamic",
+              "modules_in_block_to_quantize",
+              "lm_head"
+            ]
+          },
+          "layer_count": null,
+          "layer_count_field": "num_hidden_layers",
+          "max_layer_count": 512,
           "model_type": "qwen2",
-          "observed_vllm_version": null,
-          "reason": "TP1 does not partition row-parallel input features",
-          "row_parallel_layout": "model.layers.N.self_attn.o_proj and model.layers.N.mlp.down_proj",
+          "observed_tensor_group_count": 1,
+          "reason": "num_hidden_layers is required to prove tensor-group coverage",
+          "required_group_templates": [
+            "model.layers.{layer}.self_attn.q_proj",
+            "model.layers.{layer}.self_attn.k_proj",
+            "model.layers.{layer}.self_attn.v_proj",
+            "model.layers.{layer}.self_attn.o_proj",
+            "model.layers.{layer}.mlp.gate_proj",
+            "model.layers.{layer}.mlp.up_proj",
+            "model.layers.{layer}.mlp.down_proj"
+          ],
+          "ruleset_id": "metax-route-b-static",
+          "ruleset_sha256": "919cfed76d85b5cfe55f006812df85e6b0eca19a0a64bec229ed15e7857655d8",
+          "ruleset_version": "1.0.0",
+          "status": "UNKNOWN"
+        },
+        "target_tp_partition": {
+          "architecture": "Qwen2ForCausalLM",
+          "model_type": "qwen2",
+          "reason": "TP1 uses the full input size; base shape checks already proved full-input group divisibility for every required projection",
           "status": "NOT_APPLICABLE",
+          "target_vllm_version": null,
           "tensor_parallel_size": 1
         },
         "tensor_group_count": 1,
         "validated_tensor_group_count": 1
       },
-      "message": "GPTQ packed tensor shape consistency checks passed",
+      "message": "packed tensor shapes are consistent but full model coverage is unproven",
       "remediation": null,
       "rule_id": "MXPF-WEIGHT-002",
-      "severity": "info",
-      "source_ids": [],
-      "status": "PASS"
+      "severity": "warning",
+      "source_ids": [
+        "qwen2-dense-projection-layout-v1"
+      ],
+      "status": "UNKNOWN"
     },
     {
       "category": "capability_match",
@@ -376,7 +1588,7 @@
         "legacy_rule_id": "MXPF-CAPABILITY-AUTHORITY"
       },
       "evidence_refs": [],
-      "finding_id": "finding:008",
+      "finding_id": "finding:005",
       "inputs": {},
       "message": "no MetaX capability manifest was provided",
       "remediation": "Obtain a machine-readable manifest from the kernel/mcoplib owner.",
@@ -392,7 +1604,7 @@
         "legacy_rule_id": "MXPF-MODEL-001"
       },
       "evidence_refs": [],
-      "finding_id": "finding:009",
+      "finding_id": "finding:006",
       "inputs": {},
       "message": "capability profile has no gptq entry",
       "remediation": null,
@@ -408,7 +1620,7 @@
         "legacy_rule_id": "MXPF-MODEL-002"
       },
       "evidence_refs": [],
-      "finding_id": "finding:010",
+      "finding_id": "finding:007",
       "inputs": {
         "actual": "Qwen2ForCausalLM",
         "supported": null
@@ -427,7 +1639,7 @@
         "legacy_rule_id": "MXPF-QUANT-001"
       },
       "evidence_refs": [],
-      "finding_id": "finding:011",
+      "finding_id": "finding:008",
       "inputs": {
         "actual": 4,
         "supported": null
@@ -446,7 +1658,7 @@
         "legacy_rule_id": "MXPF-QUANT-002"
       },
       "evidence_refs": [],
-      "finding_id": "finding:012",
+      "finding_id": "finding:009",
       "inputs": {
         "actual": 128,
         "supported": null
@@ -465,7 +1677,7 @@
         "legacy_rule_id": "MXPF-QUANT-003"
       },
       "evidence_refs": [],
-      "finding_id": "finding:013",
+      "finding_id": "finding:010",
       "inputs": {
         "actual": "gptq",
         "supported": null
@@ -484,7 +1696,7 @@
         "legacy_rule_id": "MXPF-QUANT-004"
       },
       "evidence_refs": [],
-      "finding_id": "finding:014",
+      "finding_id": "finding:011",
       "inputs": {
         "actual": "float16",
         "supported": null
@@ -503,7 +1715,7 @@
         "legacy_rule_id": "MXPF-QUANT-005"
       },
       "evidence_refs": [],
-      "finding_id": "finding:015",
+      "finding_id": "finding:012",
       "inputs": {},
       "message": "model does not declare compute_dtype",
       "remediation": "Add or recover compute_dtype in quantization_config.",
@@ -519,7 +1731,7 @@
         "legacy_rule_id": "MXPF-QUANT-006"
       },
       "evidence_refs": [],
-      "finding_id": "finding:016",
+      "finding_id": "finding:013",
       "inputs": {
         "actual": "asymmetric",
         "supported": null
@@ -538,7 +1750,7 @@
         "legacy_rule_id": "MXPF-QUANT-007"
       },
       "evidence_refs": [],
-      "finding_id": "finding:017",
+      "finding_id": "finding:014",
       "inputs": {
         "actual": false,
         "supported": null
@@ -557,7 +1769,7 @@
         "legacy_rule_id": "MXPF-ENV-001"
       },
       "evidence_refs": [],
-      "finding_id": "finding:018",
+      "finding_id": "finding:015",
       "inputs": {
         "collector_mismatches": [],
         "component_coverage": "unknown",
@@ -577,7 +1789,8 @@
         "unresolved_incompatibilities": [],
         "versions": {
           "huggingface_hub": "1.24.0",
-          "python": "3.13.5",
+          "maca": "3.5.3.20",
+          "python": "3.10.10",
           "safetensors": "0.8.0"
         }
       },
@@ -595,12 +1808,12 @@
         "legacy_rule_id": "MXPF-000-HARDWARE-TARGET"
       },
       "evidence_refs": [],
-      "finding_id": "finding:019",
+      "finding_id": "finding:016",
       "inputs": {
         "driver_version": null,
         "gpu_memory_total_mib": [],
         "gpu_models": [],
-        "maca_version": null,
+        "maca_version": "3.5.3.20",
         "probe_executed": false,
         "target_gpu_models": null
       },
@@ -618,7 +1831,7 @@
         "legacy_rule_id": "MXPF-KERNEL-001"
       },
       "evidence_refs": [],
-      "finding_id": "finding:020",
+      "finding_id": "finding:017",
       "inputs": {
         "authority_assessment": {
           "auditable_source_ids": [],
@@ -663,7 +1876,7 @@
         "legacy_rule_id": "MXPF-RESOURCE-001"
       },
       "evidence_refs": [],
-      "finding_id": "finding:021",
+      "finding_id": "finding:018",
       "inputs": {
         "device_memory_gib": [],
         "resource_limits": null,
@@ -683,7 +1896,7 @@
         "legacy_rule_id": "MXPF-016-RUNTIME"
       },
       "evidence_refs": [],
-      "finding_id": "finding:022",
+      "finding_id": "finding:019",
       "inputs": {},
       "message": "C500 minimal runtime validation was not requested",
       "remediation": "After the GPU node is ready, use --probe-hardware --run-runtime.",
@@ -693,7 +1906,7 @@
       "status": "UNKNOWN"
     }
   ],
-  "generated_at": "2026-07-25T18:02:17.108891+00:00",
+  "generated_at": "2026-07-26T16:19:52.388923+00:00",
   "model": {
     "architecture": "Qwen2ForCausalLM",
     "config_summary": {
@@ -725,16 +1938,13 @@
     },
     "files": [
       {
-        "digest": {
-          "algorithm": "sha256",
-          "value": "1068838160888b23be766b0751ef1e9f33e30c9c7cf8efae589d4ac8921c3d5f"
-        },
+        "digest": null,
         "header_digest": null,
         "path": "model.safetensors",
         "size_bytes": 4560
       }
     ],
-    "inspection_status": "PASS",
+    "inspection_status": "UNKNOWN",
     "quantization": {
       "algorithm": "gptq",
       "bits": 4,
@@ -763,10 +1973,10 @@
     "source_kind": "local",
     "structure_fingerprint": {
       "algorithm": "sha256",
-      "value": "e445da84d68095ffe128f63d7d51f02518fa7420716a144307119663b247cb9c"
+      "value": "34f19d3ad2ee08a91d9f199af8bdc422ba62e516cce12d26966cd47d377d8010"
     }
   },
-  "report_id": "20260725T180217Z-266c4ccb90",
+  "report_id": "20260726T161952Z-8ef3a99e82",
   "request": {
     "mode": "static-only",
     "model_input": "synthetic-model",
@@ -794,16 +2004,16 @@
       ],
       "duration_ms": 0,
       "finding_ids": [
+        "finding:005",
+        "finding:006",
+        "finding:007",
         "finding:008",
         "finding:009",
         "finding:010",
         "finding:011",
         "finding:012",
         "finding:013",
-        "finding:014",
-        "finding:015",
-        "finding:016",
-        "finding:017"
+        "finding:014"
       ],
       "finished_at": null,
       "reason_code": "capability_match.incomplete",
@@ -814,19 +2024,19 @@
     "environment": {
       "checks": [
         {
-          "duration_ms": 2,
+          "duration_ms": 4,
           "evidence_refs": [],
           "name": "environment",
           "reason_code": "environment.incomplete",
           "status": "UNKNOWN"
         }
       ],
-      "duration_ms": 2,
+      "duration_ms": 4,
       "finding_ids": [
-        "finding:018",
-        "finding:019",
-        "finding:020",
-        "finding:021"
+        "finding:015",
+        "finding:016",
+        "finding:017",
+        "finding:018"
       ],
       "finished_at": null,
       "reason_code": "environment.incomplete",
@@ -846,7 +2056,7 @@
       ],
       "duration_ms": 0,
       "finding_ids": [
-        "finding:022"
+        "finding:019"
       ],
       "finished_at": null,
       "reason_code": "runtime.not_run",
@@ -864,40 +2074,37 @@
           "status": "PASS"
         },
         {
-          "duration_ms": 54,
+          "duration_ms": 124,
           "evidence_refs": [
             "artifact:tensor-manifest"
           ],
           "name": "model",
-          "reason_code": "model.passed",
-          "status": "PASS"
+          "reason_code": "model.incomplete",
+          "status": "UNKNOWN"
         }
       ],
-      "duration_ms": 54,
+      "duration_ms": 124,
       "finding_ids": [
         "finding:001",
         "finding:002",
         "finding:003",
-        "finding:004",
-        "finding:005",
-        "finding:006",
-        "finding:007"
+        "finding:004"
       ],
       "finished_at": null,
-      "reason_code": "static_model.passed",
+      "reason_code": "static_model.incomplete",
       "started_at": null,
-      "status": "PASS",
+      "status": "UNKNOWN",
       "summary": "model reference resolved; static model metadata checks completed"
     }
   },
   "tool": {
     "build_revision": null,
     "name": "metax-model-preflight",
-    "ruleset_version": "2026.07.2",
-    "version": "0.1.0.dev0"
+    "ruleset_version": "2026.07.3+route-b-1.0.0.sha256.919cfed76d85b5cfe55f006812df85e6b0eca19a0a64bec229ed15e7857655d8",
+    "version": "0.1.0"
   },
   "validity": {
-    "assessed_at": "2026-07-25T18:02:17.108891+00:00",
+    "assessed_at": "2026-07-26T16:19:52.388923+00:00",
     "invalidated_by": [
       "model",
       "hardware",
@@ -918,18 +2125,18 @@
       },
       "hardware_fingerprint": {
         "algorithm": "sha256",
-        "value": "cf659b748e2193192a03712d16d6fd95e3e2aa836c928747db3ff45dd6a0363d"
+        "value": "172897722fcac43ad215cec6ef1daef834084da50d2ca9f9afd2c360dfcaa3c6"
       },
       "model_fingerprint": {
         "algorithm": "sha256",
-        "value": "3c4eb6c8116919386b6d8269e3e453efb37aad8b54fea503e41d70907fbd468b"
+        "value": "49a3b8c530589c3198db42632bfb4591b8908eaff1dedda3b8bf2222c9472289"
       },
-      "ruleset_version": "2026.07.2",
+      "ruleset_version": "2026.07.3+route-b-1.0.0.sha256.919cfed76d85b5cfe55f006812df85e6b0eca19a0a64bec229ed15e7857655d8",
       "software_fingerprint": {
         "algorithm": "sha256",
-        "value": "39a8df1a0cacafac60836591bcf3a3bcac1b14e2f985c384bfa33a62653260e2"
+        "value": "5dac177eb64e71d78f3c34794e6bf2a0860e7809f7e7dd41213eee175dd2666b"
       },
-      "tool_version": "0.1.0.dev0"
+      "tool_version": "0.1.0"
     },
     "status": "VALID"
   }

@@ -9,13 +9,13 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from ..util import read_json, redact, relative_manifest, sha256_json
-from .resolver import ResolvedModel
-
-QUANT_CONFIG_NAMES = (
-    "quantize_config.json",
-    "quant_config.json",
-    "quantization_config.json",
+from .indexing import (
+    QUANT_CONFIG_NAMES,
+    checkpoint_state_manifest,
+    load_safetensors_index,
+    unsupported_weight_paths,
 )
+from .resolver import ResolvedModel
 
 
 class TensorMetadataReader(Protocol):
@@ -61,10 +61,13 @@ class ModelInspection:
     tensor_manifest: list[dict[str, Any]] = field(default_factory=list)
     tensor_summary: dict[str, Any] = field(default_factory=dict)
     weight_files: list[dict[str, Any]] = field(default_factory=list)
+    unsupported_weight_files: list[dict[str, Any]] = field(default_factory=list)
     index: dict[str, Any] = field(default_factory=dict)
     missing_shards: list[str] = field(default_factory=list)
     index_missing_tensors: list[str] = field(default_factory=list)
     index_unlisted_tensors: list[str] = field(default_factory=list)
+    index_wrong_shard_tensors: list[dict[str, Any]] = field(default_factory=list)
+    duplicate_tensor_locations: list[dict[str, Any]] = field(default_factory=list)
     scan_errors: list[dict[str, str]] = field(default_factory=list)
     fingerprints: dict[str, str] = field(default_factory=dict)
     config_present: bool = False
@@ -79,11 +82,14 @@ class ModelInspection:
             "quantization": redact(self.quantization),
             "weight_files_present": self.weight_files_present,
             "weight_files": self.weight_files,
+            "unsupported_weight_files": self.unsupported_weight_files,
             "tensor_summary": self.tensor_summary,
             "weight_index": self.index,
             "missing_shards": self.missing_shards,
             "index_missing_tensors": self.index_missing_tensors,
             "index_unlisted_tensors": self.index_unlisted_tensors,
+            "index_wrong_shard_tensors": self.index_wrong_shard_tensors,
+            "duplicate_tensor_locations": self.duplicate_tensor_locations,
             "scan_errors": self.scan_errors,
             "fingerprints": self.fingerprints,
         }
@@ -99,35 +105,281 @@ def _first(mapping: dict[str, Any], *keys: str) -> Any:
     return None
 
 
+_QUANT_FIELD_ALIASES = {
+    "method": ("quant_method", "quantization_method", "method"),
+    "bits": ("bits", "w_bit", "weight_bits"),
+    "group_size": ("group_size", "q_group_size", "groupsize"),
+    "zero_point": ("zero_point", "use_zero_point"),
+    "symmetric": ("sym", "symmetric"),
+    "desc_act": ("desc_act", "act_order"),
+    "packing": ("checkpoint_format", "format", "packing", "pack_dtype"),
+    "scale_dtype": ("scale_dtype", "scales_dtype"),
+    "compute_dtype": ("compute_dtype", "dtype"),
+    "version": ("version",),
+}
+_DTYPE_ALIASES = {
+    "f16": "float16",
+    "fp16": "float16",
+    "half": "float16",
+    "torch.float16": "float16",
+    "bf16": "bfloat16",
+    "torch.bfloat16": "bfloat16",
+    "f32": "float32",
+    "fp32": "float32",
+    "torch.float32": "float32",
+}
+
+
+def _canonical_quant_fields(value: dict[str, Any]) -> dict[str, Any]:
+    return {
+        field: selected
+        for field, aliases in _QUANT_FIELD_ALIASES.items()
+        if (selected := _first(value, *aliases)) is not None
+    }
+
+
+def _comparison_token(field: str, value: Any) -> tuple[str, Any] | None:
+    if isinstance(value, bool):
+        return "boolean", value
+    if isinstance(value, int):
+        return "integer", value
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            return None
+        return "float", value
+    if isinstance(value, str):
+        normalized = value.strip().lower().replace("-", "_")
+        if field == "method" and normalized == "auto_gptq":
+            normalized = "gptq"
+        if field in {"scale_dtype", "compute_dtype"}:
+            normalized = _DTYPE_ALIASES.get(normalized, normalized)
+        return "string", normalized
+    return None
+
+
+def _quant_source_comparison(
+    sources: list[dict[str, Any]],
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    conflicts: list[dict[str, Any]] = []
+    unknowns: list[dict[str, Any]] = []
+    for quant_field in _QUANT_FIELD_ALIASES:
+        declared = [
+            (
+                str(source["source"]),
+                source["normalized_fields"][quant_field],
+            )
+            for source in sources
+            if quant_field in source["normalized_fields"]
+        ]
+        for left_index, (left_source, left_value) in enumerate(declared):
+            for right_source, right_value in declared[left_index + 1 :]:
+                left_token = _comparison_token(quant_field, left_value)
+                right_token = _comparison_token(quant_field, right_value)
+                record = {
+                    "field": quant_field,
+                    "left_source": left_source,
+                    "left_value": left_value,
+                    "right_source": right_source,
+                    "right_value": right_value,
+                }
+                if (
+                    left_token is None
+                    or right_token is None
+                    or left_token[0] != right_token[0]
+                ):
+                    unknowns.append(
+                        {
+                            **record,
+                            "reason": (
+                                "the normalized values cannot be compared "
+                                "without guessing a conversion"
+                            ),
+                        }
+                    )
+                elif left_token[1] != right_token[1]:
+                    conflicts.append(record)
+    return conflicts, unknowns
+
+
 def _normalize_quantization(config: dict[str, Any], root: Path) -> dict[str, Any]:
-    raw: dict[str, Any] = {}
+    sources: list[dict[str, Any]] = []
+    source_issues: list[dict[str, Any]] = []
     embedded = config.get("quantization_config")
     if isinstance(embedded, dict):
-        raw.update(embedded)
+        sources.append(
+            {
+                "source": "config.json#quantization_config",
+                "kind": "embedded",
+                "raw": embedded,
+                "normalized_fields": _canonical_quant_fields(embedded),
+            }
+        )
+    elif embedded is not None:
+        sources.append(
+            {
+                "source": "config.json#quantization_config",
+                "kind": "embedded-invalid",
+                "normalized_fields": {},
+            }
+        )
+        source_issues.append(
+            {
+                "field": "quantization_config",
+                "source": "config.json#quantization_config",
+                "left_source": "config.json#quantization_config",
+                "left_value": f"<{type(embedded).__name__}>",
+                "right_source": None,
+                "right_value": None,
+                "reason": "embedded quantization metadata is not a JSON object",
+            }
+        )
     for filename in QUANT_CONFIG_NAMES:
         path = root / filename
         if path.is_file():
-            value = read_json(path)
-            # Embedded config wins because it travels with the model's main config.
-            raw = {**value, **raw}
+            if embedded is not None:
+                sources.append(
+                    {
+                        "source": filename,
+                        "kind": "sidecar-ignored",
+                        "normalized_fields": {},
+                    }
+                )
+                continue
+            try:
+                value = read_json(path)
+            except OSError as exc:
+                sources.append(
+                    {
+                        "source": filename,
+                        "kind": "sidecar-unavailable",
+                        "normalized_fields": {},
+                    }
+                )
+                source_issues.append(
+                    {
+                        "field": "sidecar",
+                        "source": filename,
+                        "classification": "UNKNOWN",
+                        "left_source": filename,
+                        "left_value": f"<{type(exc).__name__}>",
+                        "right_source": None,
+                        "right_value": None,
+                        "reason": (
+                            "quantization sidecar could not be read: "
+                            f"{exc}"
+                        ),
+                    }
+                )
+                continue
+            except (UnicodeError, ValueError) as exc:
+                sources.append(
+                    {
+                        "source": filename,
+                        "kind": "sidecar-invalid",
+                        "normalized_fields": {},
+                    }
+                )
+                source_issues.append(
+                    {
+                        "field": "sidecar",
+                        "source": filename,
+                        "classification": "FAIL",
+                        "left_source": filename,
+                        "left_value": f"<{type(exc).__name__}>",
+                        "right_source": None,
+                        "right_value": None,
+                        "reason": (
+                            "quantization sidecar could not be parsed as a "
+                            f"JSON object: {exc}"
+                        ),
+                    }
+                )
+                continue
+            sources.append(
+                {
+                    "source": filename,
+                    "kind": "sidecar",
+                    "raw": value,
+                    "normalized_fields": _canonical_quant_fields(value),
+                }
+            )
 
-    if not raw:
+    if not any(source["normalized_fields"] for source in sources):
         declared = config.get("quantization")
         if declared:
-            raw["quant_method"] = declared
+            value = {"quant_method": declared}
+            sources.append(
+                {
+                    "source": "config.json#quantization",
+                    "kind": "declaration",
+                    "raw": value,
+                    "normalized_fields": _canonical_quant_fields(value),
+                }
+            )
 
-    method = _first(raw, "quant_method", "quantization_method", "method")
+    # Retain only the selected source as executable input. Cross-source facts
+    # stay in metadata_sources; silently merging them would create a format that
+    # no target loader actually reads.
+    selected_source_record = next(
+        (source for source in sources if source["normalized_fields"]),
+        None,
+    )
+    raw: dict[str, Any] = (
+        dict(selected_source_record["raw"])
+        if selected_source_record is not None
+        else {}
+    )
+
+    selected: dict[str, Any] = {}
+    selected_field_sources: dict[str, str] = {}
+    for quant_field in _QUANT_FIELD_ALIASES:
+        for source in sources:
+            fields = source["normalized_fields"]
+            if quant_field in fields:
+                selected[quant_field] = fields[quant_field]
+                selected_field_sources[quant_field] = str(source["source"])
+                break
+    conflicts, comparison_unknowns = _quant_source_comparison(sources)
+    comparison_unknowns = [*source_issues, *comparison_unknowns]
+    method = raw.get("quant_method")
+    normalized_method = (
+        str(method).strip().lower().replace("-", "_")
+        if method is not None
+        else None
+    )
+    if normalized_method == "awq":
+        bits = _first(raw, "w_bit", "bits")
+        group_size = _first(raw, "q_group_size", "group_size")
+    else:
+        bits = raw.get("bits")
+        group_size = raw.get("group_size")
     normalized: dict[str, Any] = {
-        "method": str(method).lower().replace("-", "_") if method else None,
-        "bits": _first(raw, "bits", "w_bit", "weight_bits"),
-        "group_size": _first(raw, "group_size", "q_group_size", "groupsize"),
-        "zero_point": _first(raw, "zero_point", "use_zero_point"),
-        "symmetric": _first(raw, "sym", "symmetric"),
-        "desc_act": _first(raw, "desc_act", "act_order"),
-        "packing": _first(raw, "checkpoint_format", "format", "packing", "pack_dtype"),
-        "scale_dtype": _first(raw, "scale_dtype", "scales_dtype"),
-        "compute_dtype": _first(raw, "compute_dtype", "dtype"),
+        "method": normalized_method,
+        "bits": bits,
+        "group_size": group_size,
+        "zero_point": raw.get("zero_point"),
+        "symmetric": raw.get("sym"),
+        "desc_act": raw.get("desc_act"),
+        "packing": raw.get("checkpoint_format"),
+        "scale_dtype": raw.get("scale_dtype"),
+        "compute_dtype": raw.get("compute_dtype"),
         "raw": raw,
+        "metadata_sources": [
+            {
+                "source": source["source"],
+                "kind": source["kind"],
+                "normalized_fields": source["normalized_fields"],
+            }
+            for source in sources
+        ],
+        "selected_source": (
+            str(selected_source_record["source"])
+            if selected_source_record is not None
+            else None
+        ),
+        "selected_field_sources": selected_field_sources,
+        "source_conflicts": conflicts,
+        "source_comparison_unknowns": comparison_unknowns,
     }
     if normalized["method"] == "auto_gptq":
         normalized["family"] = "gptq"
@@ -146,46 +398,22 @@ def _architecture(config: dict[str, Any]) -> str | None:
     return str(model_type) if model_type else None
 
 
-def _load_index(root: Path) -> tuple[dict[str, Any], set[str]]:
-    index_files = sorted(root.glob("*.safetensors.index.json"))
-    if not index_files:
-        return {}, set()
-    index = read_json(index_files[0])
-    weight_map = index.get("weight_map", {})
-    if not isinstance(weight_map, dict):
-        weight_map = {}
-    return {
-        "path": index_files[0].name,
-        "metadata": index.get("metadata", {}),
-        "tensor_count": len(weight_map),
-        "shards": sorted(set(str(item) for item in weight_map.values())),
-        "_weight_map": weight_map,
-    }, set(str(item) for item in weight_map.values())
-
-
 def _tensor_summary(records: list[dict[str, Any]]) -> dict[str, Any]:
     dtype_counts: Counter[str] = Counter()
     suffix_counts: Counter[str] = Counter()
     total_elements = 0
-    patterns = {
-        "qweight": ("qweight", "weight_packed", "packed_weight"),
-        "qzeros": ("qzeros", "qzero", "zeros"),
-        "scales": ("scales", "scale", "weight_scale"),
-        "g_idx": ("g_idx", "gidx"),
-    }
+    canonical_suffixes = {"qweight", "qzeros", "scales", "g_idx"}
     for record in records:
         dtype_counts[str(record.get("dtype", "UNKNOWN"))] += 1
         shape = record.get("shape", [])
-        if isinstance(shape, list) and all(isinstance(dim, int) and dim >= 0 for dim in shape):
+        if isinstance(shape, list) and all(
+            isinstance(dim, int) and dim >= 0 for dim in shape
+        ):
             total_elements += math.prod(shape)
-        lowered = str(record.get("name", "")).lower()
-        for label, needles in patterns.items():
-            if any(
-                lowered.endswith(f".{needle}") or f".{needle}." in lowered
-                for needle in needles
-            ):
-                suffix_counts[label] += 1
-                break
+        name = str(record.get("name", ""))
+        suffix = name.rsplit(".", 1)[-1]
+        if "." in name and suffix in canonical_suffixes:
+            suffix_counts[suffix] += 1
     return {
         "tensor_count": len(records),
         "packed_element_count": total_elements,
@@ -208,9 +436,12 @@ def inspect_model(
         result.quantization = _normalize_quantization(result.config, root)
         result.architecture = _architecture(result.config)
 
-    index, indexed_shards = _load_index(root)
+    index, indexed_shards = load_safetensors_index(root)
     result.index = {key: value for key, value in index.items() if key != "_weight_map"}
-    disk_shards = {path.relative_to(root).as_posix() for path in root.glob("*.safetensors")}
+    disk_shards = {
+        path.relative_to(root).as_posix()
+        for path in root.glob("*.safetensors")
+    }
     shard_names = indexed_shards or disk_shards
     result.missing_shards = sorted(
         name for name in shard_names if not (root / name).is_file()
@@ -218,8 +449,9 @@ def inspect_model(
     weight_paths = [
         root / name
         for name in sorted(shard_names)
-        if (root / name).is_file() and (root / name).is_file()
+        if (root / name).is_file()
     ]
+    unsupported_paths = unsupported_weight_paths(root)
     result.weight_files_present = bool(weight_paths)
 
     reader = tensor_reader or SafetensorsMetadataReader()
@@ -241,25 +473,56 @@ def inspect_model(
 
     result.tensor_manifest.sort(key=lambda item: str(item.get("name", "")))
     weight_map = index.get("_weight_map", {})
+    if not result.scan_errors:
+        tensor_locations: dict[str, set[str]] = {}
+        for item in result.tensor_manifest:
+            name = str(item.get("name"))
+            file_name = str(item.get("file"))
+            tensor_locations.setdefault(name, set()).add(file_name)
+        result.duplicate_tensor_locations = [
+            {
+                "tensor": name,
+                "files": sorted(files),
+            }
+            for name, files in sorted(tensor_locations.items())
+            if len(files) != 1
+        ]
+    else:
+        tensor_locations = {}
     if weight_map and not result.scan_errors:
-        indexed_names = set(str(name) for name in weight_map)
-        scanned_names = set(str(item.get("name")) for item in result.tensor_manifest)
+        indexed_names = set(weight_map)
+        scanned_names = set(tensor_locations)
         result.index_missing_tensors = sorted(indexed_names - scanned_names)
         result.index_unlisted_tensors = sorted(scanned_names - indexed_names)
+        result.index_wrong_shard_tensors = [
+            {
+                "tensor": name,
+                "declared_shard": str(weight_map[name]),
+                "observed_shards": sorted(tensor_locations[name]),
+            }
+            for name in sorted(indexed_names & scanned_names)
+            if str(weight_map[name]) not in tensor_locations[name]
+        ]
     result.tensor_summary = _tensor_summary(result.tensor_manifest)
     if file_metadata:
         result.tensor_summary["file_metadata"] = file_metadata
 
-    tracked_paths: list[Path] = []
-    for name in ("config.json", *QUANT_CONFIG_NAMES):
-        path = root / name
-        if path.is_file():
-            tracked_paths.append(path)
-    if result.index:
-        tracked_paths.append(root / str(result.index["path"]))
-    tracked_paths.extend(weight_paths)
-    result.weight_files = relative_manifest(root, weight_paths)
-    state_manifest = relative_manifest(root, tracked_paths)
+    result.weight_files = relative_manifest(
+        root,
+        weight_paths,
+        hash_small_files=False,
+    )
+    result.unsupported_weight_files = relative_manifest(
+        root,
+        unsupported_paths,
+        hash_small_files=False,
+    )
+    state_manifest = checkpoint_state_manifest(
+        root,
+        index=result.index,
+        weight_paths=weight_paths,
+        unsupported_paths=unsupported_paths,
+    )
 
     structure_input = {
         "architecture": result.architecture,

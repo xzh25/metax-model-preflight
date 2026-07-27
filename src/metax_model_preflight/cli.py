@@ -11,10 +11,12 @@ from pathlib import Path
 from . import __version__
 from .errors import PreflightError
 from .evaluation import evaluate_cases
+from .linting import LintOptions, render_lint_text, run_lint
 from .metax.capabilities import load_capabilities
 from .metax.environment import collect_environment
 from .models import Status
 from .pipeline import DoctorOptions, new_report_id, run_doctor
+from .reporting.support import export_support_bundle
 from .reporting.text import render_text_report
 from .reporting.validity import check_report_validity
 
@@ -23,19 +25,24 @@ EXIT_CODES = {
     Status.FAIL: 2,
     Status.UNKNOWN: 3,
 }
+LINT_EXIT_CODES = {
+    Status.PASS: 0,
+    Status.FAIL: 1,
+    Status.UNKNOWN: 3,
+}
 
 
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="metax-model-preflight",
-        description="MetaX C500 model deployment preflight checks",
+        description="MetaX GPTQ/AWQ checkpoint lint and support evidence",
     )
     parser.add_argument("--version", action="version", version=__version__)
     commands = parser.add_subparsers(dest="command", required=True)
 
     doctor = commands.add_parser(
         "doctor",
-        help="inspect a local or Hugging Face model and create an evidence bundle",
+        help="run the advanced evidence workflow (static, environment, optional runtime)",
     )
     doctor.add_argument("model", help="model directory, org/repo, or Hugging Face URL")
     doctor.add_argument("--revision", help="Hugging Face revision to pin")
@@ -71,6 +78,32 @@ def _build_parser() -> argparse.ArgumentParser:
         "--json",
         action="store_true",
         help="print the final JSON report instead of the text view",
+    )
+
+    lint = commands.add_parser(
+        "lint",
+        help="run CPU-safe GPTQ/AWQ checkpoint static lint only",
+    )
+    lint.add_argument("model", help="model directory, org/repo, or Hugging Face URL")
+    lint.add_argument("--revision", help="Hugging Face revision to pin")
+    lint.add_argument(
+        "--allow-download",
+        action="store_true",
+        help="allow huggingface_hub to download a missing snapshot",
+    )
+    lint.add_argument("--tensor-parallel-size", type=int, default=1)
+    lint.add_argument(
+        "--target-vllm-version",
+        help=(
+            "exact target vLLM version; otherwise installed distribution metadata "
+            "is observed without importing vLLM"
+        ),
+    )
+    lint.add_argument(
+        "--format",
+        choices=("text", "json"),
+        default="text",
+        help="stdout format (default: text)",
     )
 
     env = commands.add_parser("env", help="collect CPU-safe MetaX environment facts")
@@ -113,6 +146,22 @@ def _build_parser() -> argparse.ArgumentParser:
         "--build-revision",
         help="require known-good reports to come from this Git revision",
     )
+
+    support = commands.add_parser(
+        "export-support",
+        help="derive a shareable, sanitized bundle from an existing evidence report",
+    )
+    support.add_argument(
+        "source",
+        type=Path,
+        help="source report.json or evidence directory",
+    )
+    support.add_argument(
+        "--output-dir",
+        type=Path,
+        required=True,
+        help="new destination directory; an existing path is never overwritten",
+    )
     return parser
 
 
@@ -142,11 +191,46 @@ def _doctor(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
         )
     )
     if args.json:
-        print(json.dumps(result.report, ensure_ascii=False, indent=2, sort_keys=True))
+        print(
+            json.dumps(
+                result.report,
+                ensure_ascii=False,
+                indent=2,
+                sort_keys=True,
+                allow_nan=False,
+            )
+        )
     else:
         print(render_text_report(result.report), end="")
         print(f"Evidence bundle: {result.evidence['directory']}")
     return EXIT_CODES[result.status]
+
+
+def _lint(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
+    if args.tensor_parallel_size < 1:
+        parser.error("--tensor-parallel-size must be at least 1")
+    result = run_lint(
+        LintOptions(
+            model=args.model,
+            revision=args.revision,
+            allow_download=args.allow_download,
+            tensor_parallel_size=args.tensor_parallel_size,
+            target_vllm_version=args.target_vllm_version,
+        )
+    )
+    if args.format == "json":
+        print(
+            json.dumps(
+                result.report,
+                ensure_ascii=False,
+                indent=2,
+                sort_keys=True,
+                allow_nan=False,
+            )
+        )
+    else:
+        print(render_lint_text(result.report), end="")
+    return LINT_EXIT_CODES[result.status]
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -155,6 +239,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         if args.command == "doctor":
             return _doctor(args, parser)
+        if args.command == "lint":
+            return _lint(args, parser)
         if args.command == "env":
             print(
                 json.dumps(
@@ -162,6 +248,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                     ensure_ascii=False,
                     indent=2,
                     sort_keys=True,
+                    allow_nan=False,
                 )
             )
             return 0
@@ -173,6 +260,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                     ensure_ascii=False,
                     indent=2,
                     sort_keys=True,
+                    allow_nan=False,
                 )
             )
             return 0
@@ -183,7 +271,15 @@ def main(argv: Sequence[str] | None = None) -> int:
                 capability_path=args.capabilities,
                 probe_hardware=args.probe_hardware,
             )
-            print(json.dumps(result, ensure_ascii=False, indent=2, sort_keys=True))
+            print(
+                json.dumps(
+                    result,
+                    ensure_ascii=False,
+                    indent=2,
+                    sort_keys=True,
+                    allow_nan=False,
+                )
+            )
             return {"VALID": 0, "STALE": 2, "UNKNOWN": 3}[result["status"]]
         if args.command == "evaluate-cases":
             result = evaluate_cases(
@@ -191,8 +287,28 @@ def main(argv: Sequence[str] | None = None) -> int:
                 artifact_root=args.artifacts_dir,
                 expected_build_revision=args.build_revision,
             )
-            print(json.dumps(result, ensure_ascii=False, indent=2, sort_keys=True))
+            print(
+                json.dumps(
+                    result,
+                    ensure_ascii=False,
+                    indent=2,
+                    sort_keys=True,
+                    allow_nan=False,
+                )
+            )
             return 0 if result["meets_thresholds"] else 2
+        if args.command == "export-support":
+            result = export_support_bundle(args.source, args.output_dir)
+            print(
+                json.dumps(
+                    result,
+                    ensure_ascii=False,
+                    indent=2,
+                    sort_keys=True,
+                    allow_nan=False,
+                )
+            )
+            return 0
     except (PreflightError, OSError, ValueError, json.JSONDecodeError) as exc:
         print(f"metax-model-preflight: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 64

@@ -7,13 +7,17 @@ manifests. Missing capability data is UNKNOWN, never an implicit rejection.
 from __future__ import annotations
 
 import fnmatch
-import re
 from collections.abc import Iterable
 from typing import Any
 
 from ..metax.capabilities import CapabilityProfile
 from ..model.inspector import ModelInspection
 from ..models import Finding, Stage, Status
+from .tp_contracts import (
+    RulesetContractError,
+    select_layout_contract,
+    select_tp_contract,
+)
 
 
 def _finding(
@@ -39,155 +43,347 @@ def _finding(
     )
 
 
+def _config_value_for_contract(
+    model: ModelInspection,
+    keys: list[str],
+) -> tuple[Any, str | None]:
+    raw = model.quantization.get("raw")
+    if not isinstance(raw, dict):
+        return None, None
+    for key in keys:
+        if key in raw and raw[key] is not None:
+            return raw[key], key
+    return None, None
+
+
+def _format_contract_check(
+    model: ModelInspection,
+    *,
+    family: str,
+) -> dict[str, Any]:
+    evidence: dict[str, Any] = {
+        "family": family,
+        "architecture": model.architecture,
+        "model_type": model.config.get("model_type"),
+    }
+
+    def result(
+        status: Status,
+        reason: str,
+        **extra: Any,
+    ) -> dict[str, Any]:
+        return {
+            **evidence,
+            "status": status.value,
+            "reason": reason,
+            **extra,
+        }
+
+    try:
+        selection = select_layout_contract(
+            family=family,
+            architecture=model.architecture,
+            model_type=model.config.get("model_type"),
+        )
+    except RulesetContractError as exc:
+        return result(
+            Status.UNKNOWN,
+            "the packaged checkpoint format ruleset could not be trusted",
+            ruleset_error=f"{type(exc).__name__}: {exc}",
+        )
+    contract = selection.contract
+    if contract is None:
+        return result(
+            Status.UNKNOWN,
+            "no reviewed checkpoint format contract matches this model",
+        )
+    constraint = contract["format_constraints"][family]
+    evidence.update(
+        {
+            "contract_id": contract["contract_id"],
+            "ruleset_id": selection.ruleset.ruleset_id,
+            "ruleset_version": selection.ruleset.version,
+            "ruleset_sha256": selection.ruleset.sha256,
+            "contract_sources": selection.sources,
+            "constraint": constraint,
+        }
+    )
+
+    required_fields = list(constraint["required_config_fields"])
+    expected_types = dict(constraint["required_config_types"])
+    accepted_keys = dict(constraint["accepted_config_keys"])
+    allowed_config_values = dict(constraint["allowed_config_values"])
+    required_fields.extend(constraint["family_identity_config_fields"])
+    expected_types.update(constraint["family_identity_config_types"])
+    accepted_keys.update(constraint["family_identity_config_keys"])
+    allowed_config_values.update(
+        constraint["family_identity_allowed_values"]
+    )
+    selected_keys: dict[str, str] = {}
+    values: dict[str, Any] = {}
+    for field in required_fields:
+        value, selected_key = _config_value_for_contract(
+            model,
+            accepted_keys[field],
+        )
+        values[field] = value
+        if selected_key is not None:
+            selected_keys[field] = selected_key
+    missing = sorted(field for field, value in values.items() if value is None)
+    if missing:
+        deterministic_required = {
+            "gptq": {"bits", "group_size", "desc_act"},
+            "awq": {"bits", "group_size", "zero_point"},
+        }[family]
+        status = (
+            Status.FAIL
+            if set(missing) & deterministic_required
+            else Status.UNKNOWN
+        )
+        return result(
+            status,
+            "required quantization configuration fields are missing",
+            missing_config_fields=missing,
+            accepted_config_keys={
+                field: accepted_keys[field] for field in missing
+            },
+        )
+
+    invalid_types: dict[str, str] = {}
+    for field, expected in expected_types.items():
+        value = values[field]
+        valid = (
+            expected == "boolean"
+            and isinstance(value, bool)
+            or expected == "integer"
+            and isinstance(value, int)
+            and not isinstance(value, bool)
+            or expected == "string"
+            and isinstance(value, str)
+            and bool(value.strip())
+        )
+        if not valid:
+            invalid_types[field] = type(value).__name__
+    if invalid_types:
+        return result(
+            Status.UNKNOWN,
+            "quantization configuration field types are outside the reviewed contract",
+            invalid_config_field_types=invalid_types,
+        )
+
+    bits = values["bits"]
+    if bits not in constraint["allowed_bits"]:
+        return result(
+            Status.UNKNOWN,
+            "quantization bit width is outside the reviewed stable contract",
+            bits=bits,
+            allowed_bits=constraint["allowed_bits"],
+        )
+    group_size = values["group_size"]
+    if not isinstance(group_size, int) or isinstance(group_size, bool) or group_size <= 0:
+        return result(
+            Status.UNKNOWN,
+            "group_size mode is outside the reviewed stable contract",
+            group_size=group_size,
+            group_size_modes=constraint["group_size_modes"],
+        )
+
+    disallowed_values: dict[str, Any] = {}
+    for field, allowed in allowed_config_values.items():
+        value = values[field]
+        normalized = (
+            value.strip().lower().replace("-", "_")
+            if isinstance(value, str)
+            else value
+        )
+        normalized_allowed = [
+            item.strip().lower().replace("-", "_")
+            if isinstance(item, str)
+            else item
+            for item in allowed
+        ]
+        if normalized not in normalized_allowed:
+            disallowed_values[field] = value
+    if disallowed_values:
+        return result(
+            Status.UNKNOWN,
+            "quantization configuration values are outside the reviewed contract",
+            disallowed_config_values=disallowed_values,
+        )
+
+    packing = model.quantization.get("packing")
+    if packing is not None:
+        normalized_packing = str(packing).strip().lower().replace("-", "_")
+        if normalized_packing not in constraint[
+            "allowed_explicit_checkpoint_formats"
+        ]:
+            return result(
+                Status.UNKNOWN,
+                "explicit checkpoint packing is outside the reviewed contract",
+                checkpoint_format=packing,
+                allowed_explicit_checkpoint_formats=constraint[
+                    "allowed_explicit_checkpoint_formats"
+                ],
+            )
+
+    raw = model.quantization.get("raw")
+    unsupported_nonempty: list[str] = []
+    if isinstance(raw, dict):
+        for field in constraint["unsupported_nonempty_config_fields"]:
+            value = raw.get(field)
+            if value not in (None, False, "", [], {}):
+                unsupported_nonempty.append(field)
+    if unsupported_nonempty:
+        return result(
+            Status.UNKNOWN,
+            "optional quantization scope or override fields are not modeled",
+            unsupported_nonempty_config_fields=sorted(unsupported_nonempty),
+        )
+
+    return result(
+        Status.PASS,
+        "quantization configuration matches the reviewed format contract",
+        observed_config={
+            field: values[field]
+            for field in required_fields
+        },
+        selected_config_keys=selected_keys,
+        checkpoint_format=packing,
+    )
+
+
+def _quantization_source_contract_check(
+    model: ModelInspection,
+    *,
+    format_check: dict[str, Any],
+) -> dict[str, Any]:
+    constraint = format_check.get("constraint")
+    sources = model.quantization.get("metadata_sources", [])
+    selected = model.quantization.get("selected_source")
+    conflicts = model.quantization.get("source_conflicts", [])
+    comparison_unknowns = model.quantization.get(
+        "source_comparison_unknowns",
+        [],
+    )
+    evidence = {
+        "selected_source": selected,
+        "metadata_sources": sources,
+        "source_conflicts": conflicts,
+        "source_comparison_unknowns": comparison_unknowns,
+    }
+    if not isinstance(constraint, dict):
+        return {
+            **evidence,
+            "status": Status.UNKNOWN.value,
+            "reason": "no trusted loader source-selection contract is available",
+        }
+    source_names = [
+        str(source.get("source"))
+        for source in sources
+        if isinstance(source, dict)
+    ]
+    embedded = str(constraint["embedded_config_source"])
+    invalid_embedded = any(
+        isinstance(issue, dict)
+        and issue.get("field") == "quantization_config"
+        for issue in comparison_unknowns
+    )
+    if invalid_embedded:
+        return {
+            **evidence,
+            "status": Status.FAIL.value,
+            "reason": "embedded quantization_config is not a JSON object",
+        }
+    if embedded in source_names:
+        if selected != embedded:
+            return {
+                **evidence,
+                "status": Status.FAIL.value,
+                "reason": (
+                    "embedded quantization_config exists but cannot provide "
+                    "the selected quantization fields"
+                ),
+            }
+        return {
+            **evidence,
+            "status": Status.PASS.value,
+            "reason": (
+                "embedded quantization_config is the authoritative loader source"
+            ),
+            "ignored_sidecars": sorted(
+                name for name in source_names if name != embedded
+            ),
+        }
+
+    allowed = set(constraint["fallback_sidecar_filenames"])
+    applicable = sorted(name for name in source_names if name in allowed)
+    ignored = sorted(name for name in source_names if name not in allowed)
+    evidence.update(
+        {
+            "allowed_fallback_sidecars": sorted(allowed),
+            "applicable_sidecars": applicable,
+            "ignored_sidecars": ignored,
+        }
+    )
+    invalid_sources = {
+        str(issue.get("source") or issue.get("left_source"))
+        for issue in comparison_unknowns
+        if isinstance(issue, dict)
+        and (issue.get("source") or issue.get("left_source"))
+    }
+    if len(applicable) != 1:
+        return {
+            **evidence,
+            "status": Status.FAIL.value,
+            "reason": (
+                "the target loader requires exactly one applicable "
+                "fallback quantization config file"
+            ),
+        }
+    if applicable[0] in invalid_sources:
+        issue_status = (
+            Status.UNKNOWN
+            if any(
+                isinstance(issue, dict)
+                and str(
+                    issue.get("source") or issue.get("left_source")
+                ) == applicable[0]
+                and issue.get("classification") == "UNKNOWN"
+                for issue in comparison_unknowns
+            )
+            else Status.FAIL
+        )
+        return {
+            **evidence,
+            "status": issue_status.value,
+            "reason": (
+                "the loader-selected quantization sidecar is unreadable"
+                if issue_status is Status.UNKNOWN
+                else "the loader-selected quantization sidecar is malformed"
+            ),
+        }
+    if selected != applicable[0]:
+        return {
+            **evidence,
+            "status": Status.UNKNOWN.value,
+            "reason": (
+                "inspected quantization fields do not come from the loader-selected sidecar"
+            ),
+        }
+    return {
+        **evidence,
+        "status": Status.PASS.value,
+        "reason": "one loader-recognized fallback quantization config was selected",
+    }
+
+
 def model_findings(
     model: ModelInspection,
     *,
     tensor_parallel_size: int = 1,
     vllm_version: str | None = None,
 ) -> list[Finding]:
-    findings: list[Finding] = []
-    if model.config_present:
-        findings.append(
-            _finding(
-                "MXPF-WEIGHT-003",
-                Status.PASS,
-                Stage.MODEL,
-                "config.json is present and readable",
-                evidence={"architecture": model.architecture},
-            )
-        )
-    else:
-        findings.append(
-            _finding(
-                "MXPF-WEIGHT-003",
-                Status.FAIL,
-                Stage.MODEL,
-                "config.json is missing",
-                suggestion="Restore the model's Hugging Face config.json.",
-            )
-        )
-
-    if model.weight_files_present:
-        findings.append(
-            _finding(
-                "MXPF-WEIGHT-003",
-                Status.PASS,
-                Stage.MODEL,
-                f"found {len(model.weight_files)} safetensors shard(s)",
-                evidence={
-                    "shard_count": len(model.weight_files),
-                    "total_bytes": sum(
-                        int(item.get("size", 0)) for item in model.weight_files
-                    ),
-                },
-            )
-        )
-    else:
-        findings.append(
-            _finding(
-                "MXPF-WEIGHT-003",
-                Status.FAIL,
-                Stage.MODEL,
-                "no safetensors weights were found",
-                details="The first release inspects safetensors checkpoints only.",
-                suggestion="Check that all safetensors shards are present in the model directory.",
-            )
-        )
-
-    if model.missing_shards:
-        findings.append(
-            _finding(
-                "MXPF-WEIGHT-003",
-                Status.FAIL,
-                Stage.MODEL,
-                "the safetensors index references missing shards",
-                suggestion="Re-fetch the exact model revision and verify Git LFS completion.",
-                evidence={"missing_shards": model.missing_shards},
-            )
-        )
-    elif model.index_missing_tensors or model.index_unlisted_tensors:
-        findings.append(
-            _finding(
-                "MXPF-WEIGHT-003",
-                Status.FAIL,
-                Stage.MODEL,
-                "the safetensors index and shard headers disagree",
-                suggestion="Restore a consistent index and shard set from one model revision.",
-                evidence={
-                    "missing_tensor_count": len(model.index_missing_tensors),
-                    "unlisted_tensor_count": len(model.index_unlisted_tensors),
-                    "missing_tensor_sample": model.index_missing_tensors[:20],
-                    "unlisted_tensor_sample": model.index_unlisted_tensors[:20],
-                },
-            )
-        )
-    elif model.scan_errors:
-        corrupt = [
-            error
-            for error in model.scan_errors
-            if error.get("error_type") in {"SafetensorError", "InvalidHeader"}
-        ]
-        findings.append(
-            _finding(
-                "MXPF-WEIGHT-003",
-                Status.FAIL if corrupt else Status.UNKNOWN,
-                Stage.MODEL,
-                (
-                    "one or more safetensors headers are invalid"
-                    if corrupt
-                    else "safetensors metadata could not be fully scanned"
-                ),
-                suggestion=(
-                    "Restore the affected shard."
-                    if corrupt
-                    else "Install safetensors in the preflight environment and retry."
-                ),
-                evidence={"scan_errors": model.scan_errors},
-            )
-        )
-    else:
-        findings.append(
-            _finding(
-                "MXPF-WEIGHT-003",
-                Status.PASS,
-                Stage.MODEL,
-                "safetensors shard metadata is internally consistent",
-                evidence={
-                    "indexed_tensor_count": model.index.get("tensor_count"),
-                    "scanned_tensor_count": len(model.tensor_manifest),
-                },
-            )
-        )
-
-    family = model.quantization.get("family")
-    if family in {"gptq", "awq"}:
-        missing = [
-            key
-            for key in ("bits", "group_size")
-            if model.quantization.get(key) is None
-        ]
-        findings.append(
-            _finding(
-                "MXPF-WEIGHT-003",
-                Status.FAIL if missing else Status.PASS,
-                Stage.MODEL,
-                (
-                    f"required quantization fields are missing: {', '.join(missing)}"
-                    if missing
-                    else "required bits and group_size fields are declared"
-                ),
-                suggestion=(
-                    "Fix quantization_config so it describes the actual checkpoint."
-                    if missing
-                    else ""
-                ),
-                evidence={
-                    "bits": model.quantization.get("bits"),
-                    "group_size": model.quantization.get("group_size"),
-                },
-            )
-        )
-
+    findings = [_weight_consistency_finding(model)]
     findings.extend(
         _tensor_layout_findings(
             model,
@@ -198,32 +394,305 @@ def model_findings(
     return findings
 
 
+def _weight_consistency_finding(model: ModelInspection) -> Finding:
+    subchecks: list[dict[str, Any]] = []
+
+    def add(
+        name: str,
+        status: Status,
+        summary: str,
+        *,
+        evidence: dict[str, Any] | None = None,
+        suggestion: str = "",
+    ) -> None:
+        subchecks.append(
+            {
+                "name": name,
+                "status": status.value,
+                "summary": summary,
+                "evidence": evidence or {},
+                "suggestion": suggestion,
+            }
+        )
+
+    if model.config_present:
+        add(
+            "config",
+            Status.PASS,
+            "config.json is present and readable",
+            evidence={"architecture": model.architecture},
+        )
+    else:
+        add(
+            "config",
+            Status.FAIL,
+            "config.json is missing",
+            suggestion="Restore the model's Hugging Face config.json.",
+        )
+
+    if model.weight_files_present:
+        add(
+            "weight_files",
+            Status.PASS,
+            f"found {len(model.weight_files)} safetensors shard(s)",
+            evidence={
+                "shard_count": len(model.weight_files),
+                "total_bytes": sum(
+                    int(item.get("size", 0)) for item in model.weight_files
+                ),
+            },
+        )
+    elif model.unsupported_weight_files:
+        add(
+            "weight_files",
+            Status.UNKNOWN,
+            "weight files exist, but their format is outside the safetensors contract",
+            evidence={
+                "unsupported_weight_files": model.unsupported_weight_files,
+            },
+            suggestion=(
+                "Use a safetensors checkpoint for static linting, or treat this "
+                "checkpoint's weight integrity as unverified."
+            ),
+        )
+    else:
+        add(
+            "weight_files",
+            Status.FAIL,
+            "no safetensors weights were found",
+            suggestion=(
+                "Check that all safetensors shards are present in the model directory."
+            ),
+        )
+
+    if model.missing_shards:
+        add(
+            "index_and_headers",
+            Status.FAIL,
+            "the safetensors index references missing shards",
+            suggestion="Re-fetch the exact model revision and verify Git LFS completion.",
+            evidence={"missing_shards": model.missing_shards},
+        )
+    elif (
+        model.index_missing_tensors
+        or model.index_unlisted_tensors
+        or model.index_wrong_shard_tensors
+        or model.duplicate_tensor_locations
+    ):
+        add(
+            "index_and_headers",
+            Status.FAIL,
+            "the safetensors index and shard headers disagree",
+            suggestion="Restore a consistent index and shard set from one model revision.",
+            evidence={
+                "missing_tensor_count": len(model.index_missing_tensors),
+                "unlisted_tensor_count": len(model.index_unlisted_tensors),
+                "wrong_shard_tensor_count": len(
+                    model.index_wrong_shard_tensors
+                ),
+                "duplicate_tensor_count": len(
+                    model.duplicate_tensor_locations
+                ),
+                "missing_tensor_sample": model.index_missing_tensors[:20],
+                "unlisted_tensor_sample": model.index_unlisted_tensors[:20],
+                "wrong_shard_tensor_sample": (
+                    model.index_wrong_shard_tensors[:20]
+                ),
+                "duplicate_tensor_sample": (
+                    model.duplicate_tensor_locations[:20]
+                ),
+            },
+        )
+    elif model.scan_errors:
+        corrupt = [
+            error
+            for error in model.scan_errors
+            if error.get("error_type") in {"SafetensorError", "InvalidHeader"}
+        ]
+        add(
+            "index_and_headers",
+            Status.FAIL if corrupt else Status.UNKNOWN,
+            (
+                "one or more safetensors headers are invalid"
+                if corrupt
+                else "safetensors metadata could not be fully scanned"
+            ),
+            suggestion=(
+                "Restore the affected shard."
+                if corrupt
+                else "Install safetensors in the preflight environment and retry."
+            ),
+            evidence={"scan_errors": model.scan_errors},
+        )
+    else:
+        add(
+            "index_and_headers",
+            Status.PASS,
+            "safetensors shard metadata is internally consistent",
+            evidence={
+                "indexed_tensor_count": model.index.get("tensor_count"),
+                "scanned_tensor_count": len(model.tensor_manifest),
+            },
+        )
+
+    family = model.quantization.get("family")
+    invalid_embedded = any(
+        isinstance(issue, dict)
+        and issue.get("field") == "quantization_config"
+        for issue in model.quantization.get(
+            "source_comparison_unknowns",
+            [],
+        )
+    )
+    format_check = (
+        _format_contract_check(model, family=family)
+        if family in {"gptq", "awq"}
+        else None
+    )
+    source_check = (
+        {
+            "status": Status.FAIL.value,
+            "reason": "embedded quantization_config is not a JSON object",
+            "metadata_sources": model.quantization.get(
+                "metadata_sources",
+                [],
+            ),
+            "source_comparison_unknowns": model.quantization.get(
+                "source_comparison_unknowns",
+                [],
+            ),
+        }
+        if invalid_embedded
+        else _quantization_source_contract_check(
+            model,
+            format_check=format_check,
+        )
+        if format_check is not None
+        else {
+            "status": Status.UNKNOWN.value,
+            "reason": "quantization family is not identifiable",
+            "metadata_sources": model.quantization.get(
+                "metadata_sources",
+                [],
+            ),
+            "selected_source": model.quantization.get("selected_source"),
+        }
+    )
+    source_status = Status(source_check["status"])
+    if source_status is Status.FAIL:
+        add(
+            "quantization_sources",
+            Status.FAIL,
+            str(source_check["reason"]),
+            suggestion=(
+                "Keep an embedded quantization_config, or exactly one "
+                "loader-recognized fallback sidecar for the declared family."
+            ),
+            evidence=source_check,
+        )
+    elif source_status is Status.UNKNOWN:
+        add(
+            "quantization_sources",
+            Status.UNKNOWN,
+            str(source_check["reason"]),
+            suggestion=(
+                "Use one source and exact canonical configuration fields."
+            ),
+            evidence=source_check,
+        )
+    else:
+        add(
+            "quantization_sources",
+            Status.PASS,
+            str(source_check["reason"]),
+            evidence=source_check,
+        )
+
+    if format_check is not None:
+        format_status = Status(format_check["status"])
+        add(
+            "quantization_fields",
+            format_status,
+            (
+                "quantization configuration matches the reviewed format contract"
+                if format_status is Status.PASS
+                else str(format_check["reason"])
+            ),
+            suggestion=(
+                "Restore quantization_config from the exact checkpoint export "
+                "or propose a sourced contract for the unreviewed format."
+                if format_status is not Status.PASS
+                else ""
+            ),
+            evidence=format_check,
+        )
+    else:
+        add(
+            "quantization_fields",
+            Status.UNKNOWN,
+            "GPTQ/AWQ quantization metadata is not identifiable",
+            suggestion=(
+                "Provide a checkpoint whose quantization_config declares GPTQ or AWQ."
+            ),
+        )
+
+    statuses = [Status(item["status"]) for item in subchecks]
+    status = (
+        Status.FAIL
+        if Status.FAIL in statuses
+        else Status.UNKNOWN
+        if Status.UNKNOWN in statuses
+        else Status.PASS
+    )
+    decisive = next(
+        item
+        for preferred_name in (
+            "index_and_headers",
+            "config",
+            "quantization_sources",
+            "quantization_fields",
+            "weight_files",
+        )
+        for item in subchecks
+        if item["name"] == preferred_name and item["status"] == status.value
+    )
+    suggestions = list(
+        dict.fromkeys(
+            str(item["suggestion"])
+            for item in subchecks
+            if item["status"] == status.value and item["suggestion"]
+        )
+    )
+    return _finding(
+        "MXPF-WEIGHT-003",
+        status,
+        Stage.MODEL,
+        (
+            "checkpoint configuration, shards, and quantization metadata "
+            "are internally consistent"
+            if status is Status.PASS
+            else str(decisive["summary"])
+        ),
+        suggestion=" ".join(suggestions),
+        evidence={"subchecks": subchecks},
+    )
+
+
 _QUANT_TENSOR_SUFFIXES = {
-    "qweight": ("qweight", "weight_packed", "packed_weight"),
-    "qzeros": ("qzeros", "qzero", "zeros"),
-    "scales": ("scales", "scale", "weight_scale"),
-    "g_idx": ("g_idx", "gidx"),
+    "qweight": ("qweight",),
+    "qzeros": ("qzeros",),
+    "scales": ("scales",),
+    "g_idx": ("g_idx",),
 }
-_INTEGER_DTYPE_BITS = {
-    "I8": 8,
-    "U8": 8,
-    "INT8": 8,
-    "UINT8": 8,
-    "I16": 16,
-    "U16": 16,
-    "INT16": 16,
-    "UINT16": 16,
-    "I32": 32,
-    "U32": 32,
-    "INT32": 32,
-    "UINT32": 32,
-    "I64": 64,
-    "U64": 64,
-    "INT64": 64,
-    "UINT64": 64,
-}
-
-
+_UNREVIEWED_QUANT_TENSOR_ALIASES = (
+    "weight_packed",
+    "packed_weight",
+    "qzero",
+    "zeros",
+    "scale",
+    "weight_scale",
+    "gidx",
+)
 def _quant_tensor_groups(
     model: ModelInspection,
 ) -> tuple[dict[str, dict[str, list[dict[str, Any]]]], list[str]]:
@@ -231,25 +700,144 @@ def _quant_tensor_groups(
     ungrouped: list[str] = []
     for record in model.tensor_manifest:
         name = str(record.get("name", ""))
-        lowered = name.lower()
         matched = False
         for kind, suffixes in _QUANT_TENSOR_SUFFIXES.items():
             for suffix in suffixes:
                 marker = f".{suffix}"
-                if lowered.endswith(marker):
+                if name.endswith(marker):
                     base = name[: -len(marker)]
                     groups.setdefault(base, {}).setdefault(kind, []).append(record)
                     matched = True
                     break
             if matched:
                 break
-        if not matched and any(
-            lowered.endswith(f".{suffix}") or f".{suffix}." in lowered
+        canonical_elsewhere = any(
+            name.endswith(f".{suffix}") or f".{suffix}." in name
             for suffixes in _QUANT_TENSOR_SUFFIXES.values()
             for suffix in suffixes
+        )
+        lowered = name.lower()
+        case_variant = any(
+            (
+                lowered.endswith(f".{suffix}")
+                and not name.endswith(f".{suffix}")
+            )
+            or (
+                f".{suffix}." in lowered
+                and f".{suffix}." not in name
+            )
+            for suffixes in _QUANT_TENSOR_SUFFIXES.values()
+            for suffix in suffixes
+        )
+        alias_present = any(
+            lowered.endswith(f".{suffix}") or f".{suffix}." in lowered
+            for suffix in _UNREVIEWED_QUANT_TENSOR_ALIASES
+        )
+        if not matched and (
+            canonical_elsewhere or case_variant or alias_present
         ):
             ungrouped.append(name)
     return groups, ungrouped
+
+
+def _layout_coverage_check(
+    model: ModelInspection,
+    *,
+    family: str,
+    groups: dict[str, dict[str, list[dict[str, Any]]]],
+) -> dict[str, Any]:
+    evidence: dict[str, Any] = {
+        "family": family,
+        "architecture": model.architecture,
+        "model_type": model.config.get("model_type"),
+        "observed_tensor_group_count": len(groups),
+    }
+
+    def unknown(reason: str, **extra: Any) -> dict[str, Any]:
+        return {
+            **evidence,
+            "status": Status.UNKNOWN.value,
+            "reason": reason,
+            **extra,
+        }
+
+    try:
+        selection = select_layout_contract(
+            family=family,
+            architecture=model.architecture,
+            model_type=model.config.get("model_type"),
+        )
+    except RulesetContractError as exc:
+        return unknown(
+            "the packaged checkpoint layout ruleset could not be trusted",
+            ruleset_error=f"{type(exc).__name__}: {exc}",
+        )
+    contract = selection.contract
+    if contract is None:
+        return unknown(
+            "no reviewed checkpoint layout contract matches this model"
+        )
+    architecture = contract["architecture"]
+    layer_count_field = architecture["layer_count_field"]
+    max_layer_count = architecture["max_layer_count"]
+    layer_count = model.config.get(layer_count_field)
+    evidence.update(
+        {
+            "contract_id": contract["contract_id"],
+            "ruleset_id": selection.ruleset.ruleset_id,
+            "ruleset_version": selection.ruleset.version,
+            "ruleset_sha256": selection.ruleset.sha256,
+            "contract_sources": selection.sources,
+            "layer_count_field": layer_count_field,
+            "layer_count": layer_count,
+            "max_layer_count": max_layer_count,
+            "required_group_templates": contract["required_group_templates"],
+            "format_constraints": contract["format_constraints"][family],
+        }
+    )
+    if (
+        not isinstance(layer_count, int)
+        or isinstance(layer_count, bool)
+        or layer_count < 1
+    ):
+        return unknown(
+            f"{layer_count_field} is required to prove tensor-group coverage"
+        )
+    if layer_count > max_layer_count:
+        return unknown(
+            f"{layer_count_field} exceeds the bounded static-lint safety limit"
+        )
+
+    expected = {
+        template.format(layer=layer)
+        for layer in range(layer_count)
+        for template in contract["required_group_templates"]
+    }
+    observed = set(groups)
+    missing = sorted(expected - observed)
+    unexpected = sorted(observed - expected)
+    coverage = {
+        "expected_tensor_group_count": len(expected),
+        "observed_expected_tensor_group_count": len(expected & observed),
+        "missing_tensor_groups": missing[:20],
+        "unexpected_tensor_groups": unexpected[:20],
+    }
+    if missing:
+        return unknown(
+            "checkpoint tensor-group coverage is incomplete",
+            **coverage,
+        )
+    if unexpected:
+        return unknown(
+            "checkpoint contains quantized tensor groups outside the reviewed layout",
+            **coverage,
+        )
+    return {
+        **evidence,
+        **coverage,
+        "status": Status.PASS.value,
+        "reason": "all required Qwen2 dense projection groups are present",
+    }
 
 
 def _positive_shape(record: dict[str, Any]) -> list[int] | None:
@@ -264,10 +852,11 @@ def _positive_shape(record: dict[str, Any]) -> list[int] | None:
 
 
 def _packing_factor(record: dict[str, Any], bits: int) -> int | None:
-    width = _INTEGER_DTYPE_BITS.get(str(record.get("dtype", "")).upper())
-    if width is None or bits <= 0 or width % bits:
+    if str(record.get("dtype", "")).upper() != "I32":
         return None
-    return width // bits
+    if bits <= 0 or 32 % bits:
+        return None
+    return 32 // bits
 
 
 def _configured_projection_dimensions(
@@ -276,7 +865,13 @@ def _configured_projection_dimensions(
 ) -> tuple[int, int] | None:
     def positive_int(name: str) -> int | None:
         value = config.get(name)
-        return value if isinstance(value, int) and value > 0 else None
+        return (
+            value
+            if isinstance(value, int)
+            and not isinstance(value, bool)
+            and value > 0
+            else None
+        )
 
     hidden = positive_int("hidden_size")
     intermediate = positive_int("intermediate_size")
@@ -311,37 +906,21 @@ def _configured_projection_dimensions(
     return None
 
 
-_QWEN2_ARCHITECTURE = "Qwen2ForCausalLM"
-_QWEN2_MODEL_TYPE = "qwen2"
-_QWEN2_ROW_PARALLEL_PATTERN = re.compile(
-    r"^model\.layers\.(\d+)\.(?:self_attn\.o_proj|mlp\.down_proj)$"
-)
-_VLLM_017_STABLE = re.compile(r"^0\.17\.\d+(?:\+[0-9A-Za-z._-]+)?$")
-
-
 def _target_tp_partition_check(
     model: ModelInspection,
     *,
     family: str,
+    bits: int,
     group_size: int,
     validated_groups: list[dict[str, Any]],
     tensor_parallel_size: int,
     vllm_version: str | None,
 ) -> dict[str, Any]:
     evidence: dict[str, Any] = {
-        "contract_id": "vllm-0.17-gptq-input-group-partition",
-        "contract_source": (
-            "vLLM 0.17 GPTQLinearMethod.create_weights: "
-            "input_size_per_partition % group_size == 0"
-        ),
-        "applicable_vllm_versions": "stable 0.17.x",
-        "observed_vllm_version": vllm_version,
+        "target_vllm_version": vllm_version,
         "tensor_parallel_size": tensor_parallel_size,
         "architecture": model.architecture,
         "model_type": model.config.get("model_type"),
-        "row_parallel_layout": (
-            "model.layers.N.self_attn.o_proj and model.layers.N.mlp.down_proj"
-        ),
     }
 
     def unknown(reason: str, **extra: Any) -> dict[str, Any]:
@@ -362,55 +941,146 @@ def _target_tp_partition_check(
         return {
             **evidence,
             "status": "NOT_APPLICABLE",
-            "reason": "TP1 does not partition row-parallel input features",
+            "reason": (
+                "TP1 uses the full input size; base shape checks already proved "
+                "full-input group divisibility for every required projection"
+            ),
         }
-    if family != "gptq":
-        return unknown("the verified target-TP partition contract covers GPTQ only")
-    if not isinstance(vllm_version, str) or not _VLLM_017_STABLE.fullmatch(
-        vllm_version
+    try:
+        selection = select_tp_contract(
+            target_vllm_version=vllm_version,
+            family=family,
+        )
+    except RulesetContractError as exc:
+        return unknown(
+            "the packaged target-TP ruleset could not be trusted",
+            ruleset_error=f"{type(exc).__name__}: {exc}",
+        )
+    evidence.update(
+        {
+            "ruleset_id": selection.ruleset.ruleset_id,
+            "ruleset_version": selection.ruleset.version,
+            "ruleset_sha256": selection.ruleset.sha256,
+            "normalized_target_vllm_version": selection.normalized_version,
+            "supported_target_vllm_versions": selection.supported_versions,
+        }
+    )
+    contract = selection.contract
+    if contract is None:
+        return unknown(
+            "no reviewed TP contract matches the target vLLM version and quantization family"
+        )
+    architecture_contract = contract["architecture"]
+    evidence.update(
+        {
+            "contract_id": contract["contract_id"],
+            "input_contract_expression": contract["constraint"][
+                "input_expression"
+            ],
+            "output_contract_expression": contract["constraint"][
+                "output_expression"
+            ],
+            "contract_sources": selection.sources,
+            "row_parallel_group_templates": contract["row_parallel"][
+                "group_templates"
+            ],
+            "column_parallel_group_templates": contract["column_parallel"][
+                "group_templates"
+            ],
+            "topology_contract": contract["topology"],
+        }
+    )
+    if model.architecture not in architecture_contract["architectures"] or (
+        model.config.get("model_type") not in architecture_contract["model_types"]
     ):
         return unknown(
-            "the target vLLM version is outside the verified stable 0.17.x contract"
+            "the reviewed TP contract does not cover this architecture metadata",
+            supported_architectures=architecture_contract["architectures"],
+            supported_model_types=architecture_contract["model_types"],
         )
-    if (
-        model.architecture != _QWEN2_ARCHITECTURE
-        or model.config.get("model_type") != _QWEN2_MODEL_TYPE
-    ):
-        return unknown(
-            "the verified row-parallel layout covers explicit Qwen2/Qwen2.5 metadata only"
-        )
-    layer_count = model.config.get("num_hidden_layers")
+    layer_count_field = architecture_contract["layer_count_field"]
+    max_layer_count = architecture_contract["max_layer_count"]
+    layer_count = model.config.get(layer_count_field)
     if (
         not isinstance(layer_count, int)
         or isinstance(layer_count, bool)
         or layer_count < 1
     ):
-        return unknown("num_hidden_layers is required to prove row-layer coverage")
-    if not isinstance(group_size, int) or isinstance(group_size, bool) or group_size <= 0:
-        return unknown("a positive GPTQ group_size is required by this partition contract")
-
-    expected = {
-        name
-        for layer in range(layer_count)
-        for name in (
-            f"model.layers.{layer}.self_attn.o_proj",
-            f"model.layers.{layer}.mlp.down_proj",
+        return unknown(
+            f"{layer_count_field} is required to prove TP layer coverage"
         )
+    if layer_count > max_layer_count:
+        return unknown(
+            f"{layer_count_field} exceeds the bounded static-lint safety limit",
+            max_layer_count=max_layer_count,
+        )
+    if not isinstance(group_size, int) or isinstance(group_size, bool) or group_size <= 0:
+        return unknown(
+            "a positive group_size is required by the selected partition contract"
+        )
+    attention_heads = model.config.get("num_attention_heads")
+    if (
+        not isinstance(attention_heads, int)
+        or isinstance(attention_heads, bool)
+        or attention_heads <= 0
+    ):
+        return unknown(
+            "num_attention_heads is required to prove Qwen TP topology"
+        )
+    if attention_heads % tensor_parallel_size:
+        return {
+            **evidence,
+            "status": Status.FAIL.value,
+            "reason": (
+                "num_attention_heads is not divisible by target "
+                "tensor_parallel_size"
+            ),
+            "checked_tp_groups": [],
+            "violations": [
+                {
+                    "field": "num_attention_heads",
+                    "value": attention_heads,
+                    "tensor_parallel_size": tensor_parallel_size,
+                    "remainder": attention_heads
+                    % tensor_parallel_size,
+                }
+            ],
+        }
+
+    column_output_kinds = {
+        template: rule["kind"]
+        for rule in contract["column_parallel"]["output_partition_rules"]
+        for template in rule["group_templates"]
     }
+    expected_specs = {
+        template.format(layer=layer): {
+            "parallelism": parallelism,
+            "output_partition": (
+                "full"
+                if parallelism == "row"
+                else column_output_kinds[template]
+            ),
+        }
+        for layer in range(layer_count)
+        for parallelism, templates in (
+            ("row", contract["row_parallel"]["group_templates"]),
+            ("column", contract["column_parallel"]["group_templates"]),
+        )
+        for template in templates
+    }
+    expected = set(expected_specs)
     observed = {
         str(item["tensor_group"]): item
         for item in validated_groups
-        if _QWEN2_ROW_PARALLEL_PATTERN.fullmatch(str(item["tensor_group"]))
+        if str(item["tensor_group"]) in expected
     }
     missing = sorted(expected - observed.keys())
-    unexpected = sorted(observed.keys() - expected)
-    if missing or unexpected:
+    if missing:
         return unknown(
-            "row-parallel tensor coverage is incomplete or does not match config",
-            expected_row_group_count=len(expected),
-            observed_row_group_count=len(observed),
-            missing_row_groups=missing[:20],
-            unexpected_row_groups=unexpected[:20],
+            "TP tensor coverage is incomplete",
+            expected_tp_group_count=len(expected),
+            observed_tp_group_count=len(observed),
+            missing_tp_groups=missing[:20],
         )
     unverified_dimensions = sorted(
         base
@@ -419,63 +1089,176 @@ def _target_tp_partition_check(
     )
     if unverified_dimensions:
         return unknown(
-            "row-parallel dimensions cannot be verified against config",
-            unverified_config_row_groups=unverified_dimensions[:20],
+            "TP dimensions cannot be verified against config",
+            unverified_config_tp_groups=unverified_dimensions[:20],
         )
 
     checks: list[dict[str, Any]] = []
-    uncomputable: list[dict[str, Any]] = []
     violations: list[dict[str, Any]] = []
+    pack_factor = (
+        contract["constraint"]["packed_storage_bits"] // bits
+        if (
+            isinstance(bits, int)
+            and not isinstance(bits, bool)
+            and bits > 0
+            and contract["constraint"]["packed_storage_bits"] % bits == 0
+        )
+        else None
+    )
+    if pack_factor is None:
+        return unknown(
+            "the selected bit width has no exact packed-storage factor",
+            bits=bits,
+            packed_storage_bits=contract["constraint"][
+                "packed_storage_bits"
+            ],
+        )
     for base in sorted(expected):
         input_features = observed[base].get("input_features")
+        output_features = observed[base].get("output_features")
+        spec = expected_specs[base]
+        parallelism = spec["parallelism"]
         if (
             not isinstance(input_features, int)
             or isinstance(input_features, bool)
             or input_features <= 0
-            or input_features % tensor_parallel_size
+            or not isinstance(output_features, int)
+            or isinstance(output_features, bool)
+            or output_features <= 0
         ):
-            uncomputable.append(
+            return unknown(
+                "one or more TP dimensions are not positive integers",
+                tensor_group=base,
+                input_features=input_features,
+                output_features=output_features,
+            )
+        partition_divisor = tensor_parallel_size if parallelism == "row" else 1
+        if input_features % partition_divisor:
+            violations.append(
                 {
                     "tensor_group": base,
+                    "parallelism": parallelism,
                     "input_features": input_features,
-                    "reason": "input features are not exactly divisible by target TP",
+                    "partition_divisor": partition_divisor,
+                    "reason": "input features are not divisible by the partition divisor",
                 }
             )
             continue
-        input_partition = input_features // tensor_parallel_size
-        remainder = input_partition % group_size
+        input_partition = input_features // partition_divisor
+        input_remainder = input_partition % group_size
+        output_partition_kind = spec["output_partition"]
+        output_partition: int | None = None
+        output_partition_error: str | None = None
+        if output_partition_kind == "full":
+            output_partition = output_features
+        elif output_partition_kind == "tensor_parallel_size":
+            if output_features % tensor_parallel_size:
+                output_partition_error = (
+                    "output features are not divisible by target TP"
+                )
+            else:
+                output_partition = output_features // tensor_parallel_size
+        elif output_partition_kind == "qwen_kv_heads":
+            kv_heads = model.config.get("num_key_value_heads")
+            head_dim = model.config.get("head_dim")
+            if (
+                head_dim is None
+                and isinstance(attention_heads, int)
+                and attention_heads > 0
+            ):
+                hidden_size = model.config.get("hidden_size")
+                if (
+                    isinstance(hidden_size, int)
+                    and not isinstance(hidden_size, bool)
+                    and hidden_size > 0
+                    and hidden_size % attention_heads == 0
+                ):
+                    head_dim = hidden_size // attention_heads
+            if (
+                not isinstance(kv_heads, int)
+                or isinstance(kv_heads, bool)
+                or kv_heads <= 0
+                or not isinstance(head_dim, int)
+                or isinstance(head_dim, bool)
+                or head_dim <= 0
+                or output_features != kv_heads * head_dim
+            ):
+                return unknown(
+                    "Qwen KV output partition cannot be proven from config",
+                    tensor_group=base,
+                    output_features=output_features,
+                    num_key_value_heads=kv_heads,
+                    head_dim=head_dim,
+                )
+            if kv_heads >= tensor_parallel_size:
+                if kv_heads % tensor_parallel_size:
+                    output_partition_error = (
+                        "KV heads are not divisible by target TP"
+                    )
+                else:
+                    output_partition = (
+                        kv_heads // tensor_parallel_size
+                    ) * head_dim
+            elif tensor_parallel_size % kv_heads:
+                output_partition_error = (
+                    "target TP is not divisible by replicated KV heads"
+                )
+            else:
+                output_partition = head_dim
+        else:
+            return unknown(
+                "the selected output partition rule is unsupported",
+                output_partition_kind=output_partition_kind,
+            )
+        output_remainder = (
+            output_partition % pack_factor
+            if output_partition is not None
+            else None
+        )
         check = {
             "tensor_group": base,
+            "parallelism": parallelism,
             "input_features": input_features,
+            "output_features": output_features,
+            "partition_divisor": partition_divisor,
             "input_size_per_partition": input_partition,
+            "output_partition_kind": output_partition_kind,
+            "output_size_per_partition": output_partition,
             "group_size": group_size,
-            "remainder": remainder,
+            "pack_factor": pack_factor,
+            "input_group_remainder": input_remainder,
+            "output_pack_remainder": output_remainder,
         }
         checks.append(check)
-        if remainder:
-            violations.append(check)
+        if output_partition_error or input_remainder or output_remainder:
+            violations.append(
+                {
+                    **check,
+                    "reason": output_partition_error
+                    or (
+                        "input partition is not divisible by group_size"
+                        if input_remainder
+                        else "output partition is not divisible by pack factor"
+                    ),
+                }
+            )
 
-    if uncomputable:
-        return unknown(
-            "one or more row-parallel input partitions cannot be computed exactly",
-            checked_row_groups=checks,
-            uncomputable_row_groups=uncomputable,
-        )
     if violations:
         return {
             **evidence,
             "status": Status.FAIL.value,
             "reason": (
-                "target TP produces an input partition not divisible by GPTQ group_size"
+                "target TP produces an invalid input partition or a partition "
+                "not divisible by group_size"
             ),
-            "checked_row_groups": checks,
+            "checked_tp_groups": checks,
             "violations": violations,
         }
     return {
         **evidence,
         "status": Status.PASS.value,
-        "reason": "all verified Qwen row-parallel input partitions satisfy the contract",
-        "checked_row_groups": checks,
+        "reason": "all verified Qwen linear input partitions satisfy the contract",
+        "checked_tp_groups": checks,
         "violations": [],
     }
 
@@ -487,6 +1270,8 @@ def _shape_consistency_finding(
     groups: dict[str, dict[str, list[dict[str, Any]]]],
     ungrouped: list[str],
     required: set[str],
+    layout_coverage: dict[str, Any],
+    format_check: dict[str, Any],
     tensor_parallel_size: int,
     vllm_version: str | None,
 ) -> Finding:
@@ -496,14 +1281,9 @@ def _shape_consistency_finding(
         not isinstance(bits, int)
         or isinstance(bits, bool)
         or bits <= 0
-        or (
-            group_size != -1
-            and (
-                not isinstance(group_size, int)
-                or isinstance(group_size, bool)
-                or group_size <= 0
-            )
-        )
+        or not isinstance(group_size, int)
+        or isinstance(group_size, bool)
+        or group_size <= 0
     ):
         return _finding(
             "MXPF-WEIGHT-002",
@@ -513,17 +1293,25 @@ def _shape_consistency_finding(
             evidence={"bits": bits, "group_size": group_size},
         )
 
-    if family == "awq":
-        raw = model.quantization.get("raw")
-        version = raw.get("version") if isinstance(raw, dict) else None
-        if version is not None and str(version).lower() != "gemm":
-            return _finding(
-                "MXPF-WEIGHT-002",
-                Status.UNKNOWN,
-                Stage.MODEL,
-                "AWQ tensor shape rule currently covers the GEMM checkpoint layout",
-                evidence={"awq_version": version},
-            )
+    constraint = format_check.get("constraint")
+    if not isinstance(constraint, dict):
+        return _finding(
+            "MXPF-WEIGHT-002",
+            Status.UNKNOWN,
+            Stage.MODEL,
+            "packed tensor shape checks lack a trusted format contract",
+            details=str(format_check.get("reason", "")),
+            evidence={"format_contract": format_check},
+        )
+    if format_check.get("status") != Status.PASS.value:
+        return _finding(
+            "MXPF-WEIGHT-002",
+            Status.UNKNOWN,
+            Stage.MODEL,
+            "packed tensor shapes lack a complete reviewed format contract",
+            details=str(format_check.get("reason", "")),
+            evidence={"format_contract": format_check},
+        )
 
     contradictions: list[dict[str, Any]] = []
     unsupported: list[dict[str, Any]] = []
@@ -546,6 +1334,7 @@ def _shape_consistency_finding(
         qweight = tensors["qweight"][0]
         scales = tensors["scales"][0]
         qzeros = tensors.get("qzeros", [None])[0]
+        g_idx = tensors.get("g_idx", [None])[0]
         qweight_shape = _positive_shape(qweight)
         scales_shape = _positive_shape(scales)
         qzeros_shape = _positive_shape(qzeros) if qzeros is not None else None
@@ -571,9 +1360,20 @@ def _shape_consistency_finding(
             unsupported.append(
                 {
                     "tensor_group": base,
-                    "reason": "qweight dtype has no unambiguous integer packing factor",
+                    "reason": "qweight dtype is outside the reviewed I32 packing contract",
                     "dtype": qweight.get("dtype"),
                     "bits": bits,
+                }
+            )
+            continue
+        scale_dtype = str(scales.get("dtype", "")).upper()
+        if scale_dtype not in constraint["allowed_scale_dtypes"]:
+            unsupported.append(
+                {
+                    "tensor_group": base,
+                    "reason": "scales dtype is outside the reviewed float contract",
+                    "dtype": scales.get("dtype"),
+                    "allowed_scale_dtypes": constraint["allowed_scale_dtypes"],
                 }
             )
             continue
@@ -584,13 +1384,35 @@ def _shape_consistency_finding(
         else:
             input_features = qweight_shape[0]
             output_features = qweight_shape[1] * qweight_pack
-        group_count = (
-            1
-            if group_size == -1
-            else (input_features + group_size - 1) // group_size
-        )
-        expected_scales = [group_count, output_features]
         group_errors: list[str] = []
+        if g_idx is not None:
+            g_idx_shape = _positive_shape(g_idx)
+            if family != "gptq":
+                unsupported.append(
+                    {
+                        "tensor_group": base,
+                        "reason": "AWQ g_idx tensors are outside the reviewed layout",
+                        "g_idx_shape": g_idx.get("shape"),
+                        "g_idx_dtype": g_idx.get("dtype"),
+                    }
+                )
+                continue
+            if (
+                str(g_idx.get("dtype", "")).upper() != "I32"
+                or g_idx_shape != [input_features]
+            ):
+                group_errors.append(
+                    "g_idx must be I32 with shape "
+                    f"[{input_features}], got dtype={g_idx.get('dtype')} "
+                    f"shape={g_idx.get('shape')}"
+                )
+        if input_features % group_size:
+            group_errors.append(
+                f"input_features={input_features} is not divisible by "
+                f"group_size={group_size}"
+            )
+        group_count = input_features // group_size
+        expected_scales = [group_count, output_features]
         if scales_shape != expected_scales:
             group_errors.append(
                 f"scales={scales_shape}, expected {expected_scales}"
@@ -603,7 +1425,7 @@ def _shape_consistency_finding(
                 unsupported.append(
                     {
                         "tensor_group": base,
-                        "reason": "qzeros dtype has no unambiguous integer packing factor",
+                        "reason": "qzeros dtype is outside the reviewed I32 packing contract",
                         "dtype": qzeros.get("dtype"),
                         "bits": bits,
                     }
@@ -636,9 +1458,29 @@ def _shape_consistency_finding(
                     "qweight_shape": qweight_shape,
                     "scales_shape": scales_shape,
                     "qzeros_shape": qzeros_shape,
+                    "g_idx_shape": (
+                        g_idx.get("shape") if g_idx is not None else None
+                    ),
+                    "g_idx_dtype": (
+                        g_idx.get("dtype") if g_idx is not None else None
+                    ),
                 }
             )
         else:
+            if (
+                layout_coverage["status"] == Status.PASS.value
+                and configured is None
+            ):
+                unsupported.append(
+                    {
+                        "tensor_group": base,
+                        "reason": (
+                            "configured projection dimensions are unavailable "
+                            "for a required layout group"
+                        ),
+                    }
+                )
+                continue
             validated += 1
             validated_groups.append(
                 {
@@ -660,6 +1502,8 @@ def _shape_consistency_finding(
         "group_size": group_size,
         "tensor_group_count": len(groups),
         "validated_tensor_group_count": validated,
+        "layout_coverage": layout_coverage,
+        "format_contract": format_check,
     }
     if contradictions:
         evidence["contradiction_sample"] = contradictions[:20]
@@ -688,6 +1532,7 @@ def _shape_consistency_finding(
     target_tp = _target_tp_partition_check(
         model,
         family=family,
+        bits=bits,
         group_size=group_size,
         validated_groups=validated_groups,
         tensor_parallel_size=tensor_parallel_size,
@@ -699,13 +1544,26 @@ def _shape_consistency_finding(
             "MXPF-WEIGHT-002",
             Status.FAIL,
             Stage.MODEL,
-            "target tensor parallelism violates the verified GPTQ group partition contract",
+            (
+                "target tensor parallelism violates the reviewed "
+                f"{family.upper()} group partition contract"
+            ),
             suggestion=(
-                "Reduce tensor_parallel_size or use a checkpoint whose Qwen row-parallel "
-                "input partitions are divisible by group_size."
+                "Reduce tensor_parallel_size or use a checkpoint whose Qwen "
+                "linear input partitions are divisible by group_size."
             ),
             evidence=evidence,
-            source="vLLM 0.17 GPTQLinearMethod.create_weights",
+            source=str(target_tp.get("contract_id", "")),
+        )
+    if layout_coverage["status"] == Status.UNKNOWN.value:
+        return _finding(
+            "MXPF-WEIGHT-002",
+            Status.UNKNOWN,
+            Stage.MODEL,
+            "packed tensor shapes are consistent but full model coverage is unproven",
+            details=str(layout_coverage["reason"]),
+            evidence=evidence,
+            source=str(layout_coverage.get("contract_id", "")),
         )
     if target_tp["status"] == Status.UNKNOWN.value:
         return _finding(
@@ -715,10 +1573,10 @@ def _shape_consistency_finding(
             "packed tensor shapes are consistent but target TP partition safety is unproven",
             details=(
                 "A hard TP conclusion requires the verified vLLM version, exact Qwen "
-                "row-parallel naming, and complete config/tensor coverage."
+                "parallel-linear naming, and complete config/tensor coverage."
             ),
             evidence=evidence,
-            source="vLLM 0.17 GPTQLinearMethod.create_weights",
+            source=str(target_tp.get("contract_id", "")),
         )
     return _finding(
         "MXPF-WEIGHT-002",
@@ -769,17 +1627,39 @@ def _tensor_layout_findings(
                 evidence={"scan_errors": model.scan_errors},
             ),
         ]
-    required = {"qweight", "scales"}
-    if family == "awq" or model.quantization.get("zero_point") is True:
-        required.add("qzeros")
     groups, ungrouped = _quant_tensor_groups(model)
+    format_check = _format_contract_check(model, family=family)
+    constraint = format_check.get("constraint")
+    required = (
+        set(constraint["required_tensor_kinds"])
+        if isinstance(constraint, dict)
+        else {"qweight", "scales"}
+    )
+    layout_coverage = _layout_coverage_check(
+        model,
+        family=family,
+        groups=groups,
+    )
     missing = sorted(name for name in required if not counts.get(name))
     missing_by_group = {
         base: sorted(required - tensors.keys())
         for base, tensors in groups.items()
         if (required - tensors.keys())
     }
-    if missing:
+    if missing and ungrouped:
+        name_finding = _finding(
+            "MXPF-WEIGHT-001",
+            Status.UNKNOWN,
+            Stage.MODEL,
+            f"{family.upper()} tensors use names outside the reviewed exact suffix contract",
+            evidence={
+                "quant_tensor_counts": counts,
+                "missing_canonical_tensor_kinds": missing,
+                "unreviewed_tensor_name_sample": ungrouped[:20],
+                "layout_coverage": layout_coverage,
+            },
+        )
+    elif missing:
         name_finding = _finding(
             "MXPF-WEIGHT-001",
             Status.FAIL,
@@ -811,6 +1691,19 @@ def _tensor_layout_findings(
             evidence={
                 "quant_tensor_counts": counts,
                 "ungrouped_tensor_sample": ungrouped[:20],
+                "layout_coverage": layout_coverage,
+            },
+        )
+    elif layout_coverage["status"] == Status.UNKNOWN.value:
+        name_finding = _finding(
+            "MXPF-WEIGHT-001",
+            Status.UNKNOWN,
+            Stage.MODEL,
+            "tensor sets are internally grouped but full model coverage is unproven",
+            details=str(layout_coverage["reason"]),
+            evidence={
+                "quant_tensor_counts": counts,
+                "layout_coverage": layout_coverage,
             },
         )
     else:
@@ -819,7 +1712,10 @@ def _tensor_layout_findings(
             Status.PASS,
             Stage.MODEL,
             f"{family.upper()} tensor name and set checks passed",
-            evidence={"quant_tensor_counts": counts},
+            evidence={
+                "quant_tensor_counts": counts,
+                "layout_coverage": layout_coverage,
+            },
         )
 
     shape_finding = _shape_consistency_finding(
@@ -828,6 +1724,8 @@ def _tensor_layout_findings(
         groups=groups,
         ungrouped=ungrouped,
         required=required,
+        layout_coverage=layout_coverage,
+        format_check=format_check,
         tensor_parallel_size=tensor_parallel_size,
         vllm_version=vllm_version,
     )

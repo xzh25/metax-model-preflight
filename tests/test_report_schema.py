@@ -65,7 +65,7 @@ class PublicReportSchemaTests(unittest.TestCase):
             self.assertEqual(
                 persisted["assessment"],
                 {
-                    "static_model": "PASS",
+                    "static_model": "UNKNOWN",
                     "environment_match": "UNKNOWN",
                     "capability_match": "UNDECLARED",
                     "runtime_smoke_eager": "NOT_RUN",

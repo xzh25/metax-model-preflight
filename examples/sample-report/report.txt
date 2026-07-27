@@ -4,8 +4,8 @@ Final decision: UNKNOWN
 Legacy status:  UNKNOWN
 Production use: not certified
 Summary:       no deterministic failure found, but required C500 evidence is incomplete
-Report ID:     20260725T180217Z-266c4ccb90
-Generated:     2026-07-25T18:02:17.108891+00:00
+Report ID:     20260726T161952Z-8ef3a99e82
+Generated:     2026-07-26T16:19:52.388923+00:00
 Execution mode: static-only
 
 Model
@@ -18,7 +18,7 @@ Quantization:  gptq
 Bits/group:    4 / 128
 Weight shards: 1
 Tensor count:  3
-Structure hash:sha256:e445da84d68095ffe128f63d7d51f02518fa7420716a144307119663b247cb9c
+Structure hash:sha256:34f19d3ad2ee08a91d9f199af8bdc422ba62e516cce12d26966cd47d377d8010
 
 MetaX environment
 ------------------------------------------------------------------------
@@ -26,7 +26,7 @@ Environment:   UNKNOWN
 GPU probe:     not executed
 GPU model(s):  none
 GPU memory:    none
-Driver/MACA:   unknown / unknown
+Driver/MACA:   unknown / 3.5.3.20
 PyTorch:       unknown
 vLLM:          unknown
 vLLM-MetaX:    unknown
@@ -34,19 +34,23 @@ mcoplib:       unknown
 
 Stage results
 ------------------------------------------------------------------------
-[PASS       ] static_model
+[UNKNOWN    ] static_model
 [UNKNOWN    ] environment_match
 [UNDECLARED ] capability_match
 [NOT_RUN    ] runtime_smoke_eager
 [NOT_RUN    ] runtime_default_path
 
-[PASS   ] static_model       (static_model.passed) - model reference resolved; static model metadata checks completed
+[UNKNOWN] static_model       (static_model.incomplete) - model reference resolved; static model metadata checks completed
 [UNKNOWN] environment        (environment.incomplete) - environment facts collected without importing accelerator libraries
 [UNKNOWN] capability_match   (capability_match.incomplete) - MetaX capability matching completed
 [UNKNOWN] runtime            (runtime.not_run) - C500 minimal runtime validation was not requested
 
 Actionable findings
 ------------------------------------------------------------------------
+[UNKNOWN] MXPF-WEIGHT-001: tensor sets are internally grouped but full model coverage is unproven
+  Detail: num_hidden_layers is required to prove tensor-group coverage
+[UNKNOWN] MXPF-WEIGHT-002: packed tensor shapes are consistent but full model coverage is unproven
+  Detail: num_hidden_layers is required to prove tensor-group coverage
 [UNKNOWN] MXPF-000-CAPABILITY: no MetaX capability manifest was provided
   Next:   Obtain a machine-readable manifest from the kernel/mcoplib owner.
 [UNKNOWN] MXPF-MODEL-001: capability profile has no gptq entry
@@ -73,6 +77,6 @@ Evidence validity
 ------------------------------------------------------------------------
 State:          VALID
 Reason:         Evidence fingerprints were captured for this report.
-Model key:      sha256:3c4eb6c8116919386b6d8269e3e453efb37aad8b54fea503e41d70907fbd468b
+Model key:      sha256:49a3b8c530589c3198db42632bfb4591b8908eaff1dedda3b8bf2222c9472289
 Capability key: sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a
 Recheck after changing the model, driver, MACA, PyTorch, vLLM-MetaX, mcoplib, capability manifest, or rules.

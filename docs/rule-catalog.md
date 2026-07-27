@@ -1,233 +1,150 @@
-# 首期规则目录
+# Route B 规则目录
 
-机器可读规则目录位于：
+## 生命周期
+
+Route B 对外稳定的静态规则只有三条：
+
+| Rule ID | 检查内容 | 硬判定来源 |
+|---|---|---|
+| `MXPF-WEIGHT-001` | GPTQ/AWQ tensor 精确命名、必需成员和七投影分组 | config、index、safetensors header |
+| `MXPF-WEIGHT-002` | packed tensor shape 及目标 TP 输入、输出和 head 拓扑 | 格式不变量和版本化 TP 契约 |
+| `MXPF-WEIGHT-003` | config、量化格式、index、shard 和实际权重一致性 | checkpoint 内可交叉核验的事实 |
+
+`stable` 表示 rule ID、适用范围和证据门槛受版本管理，不表示每个输入都能得到 PASS 或
+FAIL。解析器不认识的格式、缺失字段和契约未覆盖的组合仍为 `UNKNOWN`。
+
+`data/rules/catalog.json` 保留规则对象契约；Route B 的目标版本数据随 Python 包发布在：
 
 ```text
-data/rules/catalog.json
+src/metax_model_preflight/data/route_b_ruleset.v1.json
 ```
 
-首期规则 ID 一经发布不得改变含义。规则算法可以修复，数据可以更新，但同一个 ID 不能被重新用于另一个问题。
+该规则集同时保存 Qwen2 量化投影层覆盖契约。每个
+`model.layers.<N>` 必须能核对 `q_proj`、`k_proj`、`v_proj`、`o_proj`、
+`gate_proj`、`up_proj` 和 `down_proj` 七组量化投影；层数来自
+`num_hidden_layers`。缺少层数、整层或完整投影组时不能得到静态 `PASS`，当前按证据不足
+返回 `UNKNOWN`。这一布局契约引用固定 revision 的 Transformers Qwen2 实现并记录源码
+SHA-256。
 
-## 1. 规则清单
+当前命名契约只接受精确小写 suffix `.qweight`、`.qzeros`、`.scales`。大小写变体和
+`qzero/zeros/scale/packed_weight` 等别名没有被证明等价，不能自动归一化为稳定格式，
+相关结论为 `UNKNOWN`。七投影覆盖不等于整个 checkpoint 完整性：`embed_tokens`、norm、
+`lm_head` 等非量化权重不在本规则的完整性检查范围内。
 
-| Rule ID | 阶段 | 判定类别 | 检查内容 |
-|---|---|---|---|
-| `MXPF-MODEL-001` | capability_match | capability_membership | 量化算法支持性 |
-| `MXPF-MODEL-002` | capability_match | capability_membership | 模型架构支持性 |
-| `MXPF-QUANT-001` | capability_match | capability_membership | bits 支持性 |
-| `MXPF-QUANT-002` | capability_match | capability_membership | group size 支持性 |
-| `MXPF-QUANT-003` | capability_match | capability_membership | packing layout 支持性 |
-| `MXPF-QUANT-004` | capability_match | capability_membership | scale dtype 支持性 |
-| `MXPF-QUANT-005` | capability_match | capability_membership | compute dtype 支持性 |
-| `MXPF-QUANT-006` | capability_match | capability_membership | zero-point 模式支持性 |
-| `MXPF-QUANT-007` | capability_match | capability_membership | GPTQ desc_act 支持性 |
-| `MXPF-WEIGHT-001` | static_model | structural_invariant | tensor 命名与集合完整性 |
-| `MXPF-WEIGHT-002` | static_model | structural_invariant | packed tensor shape 一致性 |
-| `MXPF-WEIGHT-003` | static_model | structural_invariant | 配置与实际权重一致性 |
-| `MXPF-ENV-001` | environment | version_matrix | 软件栈版本组合 |
-| `MXPF-KERNEL-001` | environment | runtime_inventory | 必需 kernel 可用性 |
-| `MXPF-RESOURCE-001` | environment | resource_estimate | 最小运行显存容量 |
+## GPTQ/AWQ 格式契约
 
-目录恰好包含首期要求的 15 条规则。它定义检查契约，不声明任何未经确认的 C500 支持数值。
+稳定 lint 的正向格式范围为：
 
-`MXPF-000-RESOLUTION` 与 `MXPF-016-RUNTIME` 保留给输入解析和最小运行流程 finding；二者可以出现在报告和回归案例中，但不计入“15 条首期兼容规则”。其他流程性状态优先通过 stage `reason_code` 表达，不临时发明新的业务规则 ID。
+| family | 配置契约 | tensor dtype |
+|---|---|---|
+| GPTQ | `bits=2/4/8`、正 `group_size`、`desc_act` 为 boolean | `qweight/qzeros` 为 I32；`scales` 为 F16/BF16/F32 |
+| AWQ | `bits=4`、正 `group_size`、`zero_point` 为 boolean；不要求 `version` | `qweight/qzeros` 为 I32；`scales` 为 F16/BF16/F32 |
 
-## 2. 规则对象
+缺失稳定契约要求的 canonical 字段或 tensor 可以构成已覆盖格式内的 `FAIL`；字段类型、
+显式 packing、per-module override、bits、dtype 或值落在未审阅变体时为 `UNKNOWN`，不会
+借用相近格式得出 `PASS`。
 
-每条规则包含：
+GPTQ 的 `dynamic`、`modules_in_block_to_quantize`、`lm_head`，以及 AWQ 的
+`modules_to_not_convert` 在非空时超出当前稳定子集，结果为 `UNKNOWN`。规则集中记录的
+`checkpoint_format` 识别值只是本工具的版本化 lint 边界，不表示上游提供了同名的官方
+枚举，也不构成 MetaX runtime 支持声明。
 
-| 字段 | 含义 |
+## Capability preview
+
+下列规则保留在高级 `doctor` 报告中，但当前生命周期为 preview：
+
+| Rule ID | 内容 |
 |---|---|
-| `rule_id` | 稳定规则 ID |
-| `title` | 人类可读标题 |
-| `stage` | 所属检查阶段 |
-| `category` | 报告 finding 类别 |
-| `decision_category` | 判定方法类别 |
-| `scope` | 适用算法或模型范围 |
-| `input_fields` | 需要读取的标准化字段 |
-| `decision.pass_when` | PASS 的充分条件 |
-| `decision.fail_when` | FAIL 的确定性条件 |
-| `decision.unknown_when` | 必须 UNKNOWN 的情况 |
-| `remediation` | 给使用者的修复建议 |
-| `data_source_requirements` | 每个事实允许的来源等级和缺失行为 |
+| `MXPF-MODEL-001/002` | 量化算法、模型架构能力匹配 |
+| `MXPF-QUANT-001..007` | bits、group size、packing、dtype、zero-point、desc_act |
+| `MXPF-ENV-001` | 软件版本组合 |
+| `MXPF-KERNEL-001` | 当前环境 kernel inventory |
+| `MXPF-RESOURCE-001` | 运行资源估算 |
 
-目录中的 decision 是实现契约和审阅依据，不是需要在运行时 `eval` 的表达式。实现应使用明确的类型化逻辑，不能执行目录中的自然语言或任意代码。
+preview capability 不能替代三条稳定静态规则。provisional 数据不能独立产生支持或拒绝；
+非 exhaustive 列表未命中为 `UNKNOWN`。这些规则需要单独的证据审阅和生命周期提升，
+才能进入稳定 lint 面。
 
-## 3. 判定类别
+`MXPF-000-RESOLUTION` 和 `MXPF-016-RUNTIME` 是流程 finding，不属于稳定静态规则。
 
-### capability_membership
+## `MXPF-WEIGHT-002` 的目标 TP 契约
 
-比较模型事实与 capability。必须遵守：
+规则集 `metax-route-b-static/1.0.0` 当前包含一个目标 TP 契约：
 
-- profile 上下文优先于扁平列表；
-- 不把扁平维度做笛卡尔积；
-- provisional 不产生 capability PASS/FAIL；
-- 非 exhaustive 列表未命中时 UNKNOWN；
-- 负向判定需要足够权威和完整的来源。
+| 字段 | 覆盖范围 |
+|---|---|
+| contract ID | `qwen2-linear-input-partition-v1` |
+| 量化 family | GPTQ、AWQ |
+| 架构 | `Qwen2ForCausalLM` 且 `model_type=qwen2` |
+| 目标 vLLM | `0.17.0`、`0.18.0`、`0.19.0`、`0.20.0` |
+| row-parallel | 每层 `self_attn.o_proj`、`mlp.down_proj` |
+| column-parallel | 每层 `self_attn.q_proj/k_proj/v_proj`、`mlp.gate_proj/up_proj` |
+| input group | TP1 为全部七投影 full input；TP>1 按 row/column input partition |
+| packed output | 按 `32 / bits` 检查各目标 output partition |
+| head topology | attention heads 对 TP 的整除，以及 KV head partition/replication |
 
-### structural_invariant
+版本只接受稳定 `X.Y.Z`，可带 `+local` 后缀；选择时使用规范化后的精确版本，不按范围
+猜测。无论 TP1 还是 TP>1，稳定 lint 要得到 `PASS` 都必须通过显式参数或已安装
+distribution metadata 取得精确且受覆盖的目标版本。
 
-直接检查本地配置、safetensors header 和已验证格式契约。
+得到确定结论前必须同时满足：
 
-当存在数学上或结构上的直接矛盾时，可以不依赖 C500 GPU 提前 FAIL。若格式变体本身无法识别，则必须 UNKNOWN。
+1. 通过显式参数或已安装 distribution metadata 取得版本，并精确命中上述 family 和
+   目标 vLLM 版本；
+2. config 明确声明 Qwen2 架构和层数；
+3. 所有层的七组量化投影完整且 canonical tensor 名称、格式和 dtype 在稳定范围内；
+4. packed shape 与 config 的 input/output 维度可以核验；
+5. 正 group size、bits、attention heads、KV heads 和 head dimension 足以应用契约。
 
-### version_matrix
+TP1 检查七个投影的 full-input group 与 packed output。TP>1 检查 row/column input
+partition、各投影 output packing、attention-head 整除及 KV head 的分区或复制。任一
+已覆盖约束出现确定性矛盾时为 `FAIL`；全部约束成立才可支持 `WEIGHT-002 PASS`。目标
+版本缺失或未覆盖、架构不适用、层覆盖不完整或维度不可核验均为 `UNKNOWN`。
 
-比较当前精确软件版本组合与可信兼容矩阵。只比较版本字符串但不知道其语法、适用版本或组合关系时必须 UNKNOWN。
+该规则的 PASS 只证明 checkpoint 满足被检查的静态 shape 契约，不证明 C500 runtime
+可用。扩展 vLLM 版本、模型架构、命名布局或约束种类前，必须审阅对应源码、增加正负及
+缺证据案例，并提升 ruleset version。
 
-### runtime_inventory
+## 固定源码证据链
 
-检查当前环境真实存在的 kernel feature。能力文档说“支持”不等于当前安装环境真的存在；应优先使用成功且可复核的 inventory/probe。
+规则集对每个目标版本分别记录 vLLM-MetaX `0.17.0` 至 `0.20.0` tag 的完整 commit、
+GPTQ/AWQ adapter URI 和整文件 SHA-256；同时记录相应 vLLM release 的
+`base_config.py`、GPTQ/AWQ 实现、`weight_utils.py`、`config/model.py`、
+`linear.py` 与 `qwen2.py` 的固定 commit、URI 和整文件 SHA-256。
 
-`MXPF-KERNEL-001` 不接受“任意非空列表”作为成功证据。首期可审计 inventory
-契约至少包含：
+这些记录证明的关系是：MetaX adapter 继承同版本上游的
+`GPTQConfig/AWQConfig` 与 `GPTQLinearMethod/AWQLinearMethod`，且没有定义
+`from_config`、`get_config_filenames` 或 `create_weights`，因此本规则使用上游的配置
+读取和初始 checkpoint shape 契约。MetaX adapter 另行覆盖量化方法选择、加载后处理或
+`apply` 等运行路径；规则集不声称 MetaX 插件与上游核心文件字节一致，也不从这条继承
+关系推导 runtime 可用性。静态 `PASS` 仍不能提升为部署认证。
 
-```json
-{
-  "producer": {"name": "mcoplib 或正式 probe 名称", "version": "版本"},
-  "probe_executed": true,
-  "complete": true,
-  "required_features": ["feature.name"],
-  "features": [
-    {"name": "feature.name", "state": "available"}
-  ]
-}
-```
+## 三态边界
 
-`producer` 也可使用非空稳定字符串；对象形态更适合同时记录版本。Capability 中的
-`kernel_features[].parameters.required_for` 负责把 feature 绑定到模型上下文，例如
-`quantization_algorithms`、`model_architectures` 和 `bits`，其 `source_ids` 必须
-链接到可审计来源。只有 effective authority 为 official/verified、kernel coverage
-为 exhaustive、inventory 的 `required_features` 与当前模型所需集合完全一致，而且
-每个 feature 都有唯一明确状态时，规则才可 PASS。
+稳定规则遵循以下顺序：
 
-无 producer、probe 未完成、inventory 不完整、旧式裸列表、required feature
-未声明或未对齐、重复/未知 feature 状态都返回 UNKNOWN。只有完成上述对齐后，逐项
-记录明确报告 `missing` / `unavailable` 等缺失状态时才可 FAIL。
+1. 判断输入是否落在已审阅格式范围；
+2. 收集 config、index 和 safetensors header 事实；
+3. 检查事实是否完整、相互一致；
+4. 只有直接结构矛盾才 `FAIL`；
+5. 满足完整正向契约才 `PASS`；
+6. 其余情况为 `UNKNOWN`。
 
-### resource_estimate
+`UNKNOWN` 不能改写成 PASS，也不应为了减少 UNKNOWN 填入推测值。静态 lint 未执行
+runtime，因此其结论不能升级为 `OBSERVED_RUNTIME_PASS`。
 
-使用版本化估算器和实际设备容量。权重文件大小不是完整显存需求，仍需考虑运行配置、KV cache、workspace、并行策略和安全余量。
+## Finding 与版本演进
 
-## 4. 数据来源要求
+一次 `lint` 对每个稳定 rule ID 只输出一个 finding；复合规则的细项保存在该 finding 的
+`evidence.subchecks` 中，并按 `FAIL > UNKNOWN > PASS` 聚合。每个 finding 至少包含稳定
+`rule_id`、三态结论、事实说明、使用的输入或 evidence、来源及可执行建议。文本与 JSON
+必须来自同一 finding 对象。
 
-每个 `data_source_requirements` 项包含：
+变更规则时：
 
-- `fact`：需要证明的事实；
-- `accepted_authorities`：允许的最低证据类型；
-- `must_be_exhaustive_for_negative`：做负向结论时是否必须证明集合完整；
-- `missing_result`：缺失时固定为 UNKNOWN。
-
-能力相关事实通常要求 `official` 或 `verified`。模型文件和当前环境探测属于 `observed`，但必须能引用实际 evidence。
-
-一个来源满足 authority 并不自动满足规则。还要检查：
-
-- 目标 GPU；
-- 软件版本；
-- 模型架构；
-- 量化算法；
-- profile 参数；
-- lifecycle；
-- coverage。
-
-## 5. 首期规则的安全边界
-
-以下规则可以在 CPU 阶段依据直接结构证据产生 FAIL：
-
-- `MXPF-WEIGHT-001`
-- `MXPF-WEIGHT-002`
-- `MXPF-WEIGHT-003`
-
-前提是格式契约已经验证，且不是靠猜测识别格式。
-
-### `MXPF-WEIGHT-002` 的目标 TP 版本边界
-
-该规则仍是一个 ID；目标 TP 检查是 packed tensor shape 契约的一部分，不新增规则数量。
-当前硬判定仅覆盖以下条件的交集：
-
-- GPTQ 且 `group_size` 为正整数；
-- `architectures[0] == Qwen2ForCausalLM` 且 `model_type == qwen2`；
-- tensor 名称完整匹配
-  `model.layers.N.self_attn.o_proj` 和 `model.layers.N.mlp.down_proj`；
-- config 层数、hidden/intermediate/head 维度与每组 packed tensor shape 可以互相验证；
-- 当前执行环境为稳定 vLLM `0.17.x`；
-- 目标 `tensor_parallel_size` 为明确正整数。
-
-依据的版本契约是 vLLM 0.17
-`GPTQLinearMethod.create_weights` 对
-`input_size_per_partition % group_size == 0` 的要求。以已观测的 Qwen2.5 GPTQ
-checkpoint 为例，hidden input 为 896，TP2 后为 448，`448 % 128 == 64`，因此可以在
-加载完整权重前确定性 FAIL；TP1 不触发分区检查。
-
-来源记录：上游位置为
-`vllm/model_executor/layers/quantization/gptq.py::GPTQLinearMethod.create_weights`；
-远端复现实验报告 ID 为 `20260725T140527Z-c258b1c829`。
-
-vLLM 版本缺失、不是稳定 0.17.x、架构或 row-parallel 命名不明确、层覆盖不完整、维度
-不能由 config 与 tensor 双向确认时，目标 TP 子检查固定返回 UNKNOWN。扩展到其他版本、
-架构或布局前，必须重新核对上游实现并增加真实正负案例，同时升级 ruleset version。
-
-以下规则在只有 `c500-provisional.json` 时通常为 UNKNOWN：
-
-- 所有 `MXPF-MODEL-*` capability 匹配；
-- 所有 `MXPF-QUANT-*` capability 匹配；
-- `MXPF-ENV-001` 的版本矩阵部分；
-- `MXPF-KERNEL-001`；
-- `MXPF-RESOURCE-001` 中缺少可信估算或实际设备数据的部分。
-
-这正是预期行为，不应通过填入猜测值来减少 UNKNOWN。
-
-## 6. Finding 输出
-
-规则执行结果应写入 report finding：
-
-```json
-{
-  "finding_id": "本次报告内唯一-ID",
-  "rule_id": "MXPF-QUANT-002",
-  "status": "UNKNOWN",
-  "category": "capability_match",
-  "severity": "warning",
-  "message": "没有权威 group size 能力数据。",
-  "inputs": {},
-  "evidence_refs": [],
-  "source_ids": [],
-  "remediation": "获取当前 mcoplib/kernel 的机器可读能力描述。",
-  "details": {}
-}
-```
-
-示例只说明报告结构，不代表该规则在任何具体模型上的实际结果。
-
-## 7. 规则演进
-
-新增规则时：
-
-1. 选择新的、未使用过的 ID；
-2. 明确 scope 和阶段；
-3. 列出标准化输入字段；
-4. 分别写清 PASS、FAIL、UNKNOWN；
-5. 写明来源要求；
-6. 添加至少一个正例、负例和证据缺失例；
-7. 增加 ruleset version；
-8. 旧报告因 ruleset 变化按策略标记 STALE。
-
-修改规则时：
-
-- 修复同一语义下的实现缺陷可以保留 ID；
-- 改变判定含义或来源门槛时应升级 ruleset；
-- 完全不同的问题必须使用新 ID；
-- 废弃 ID 只能标记 deprecated，不能重新分配。
-
-## 8. 与回归案例的关系
-
-回归案例使用 `schemas/regression-case.schema.json`，并通过：
-
-- `required_findings`
-- `forbidden_rule_ids`
-- `expected.final_status`
-- `metrics`
-
-验证规则行为。
-
-历史失败案例应计入 `failure_recall`，已知可运行案例应计入 `false_block_rate`。synthetic 案例可以验证解析和边界条件，但不能代替真实历史案例完成验收指标。
+- 修复同一含义的实现缺陷可以保留 ID；
+- 改变适用范围、判定含义或来源门槛必须提升 ruleset；
+- 新问题使用新 ID；
+- 废弃 ID 只标记 deprecated，不重新分配；
+- 每项稳定变更增加 PASS、FAIL、UNKNOWN 测试；
+- synthetic fixture 只验证解析和边界，不能代替真实故障或已知可运行案例。

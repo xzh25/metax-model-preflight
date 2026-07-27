@@ -6,13 +6,13 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from functools import lru_cache
-from importlib.metadata import PackageNotFoundError, files
 from pathlib import Path
 from typing import Any
 
 from jsonschema import Draft202012Validator, FormatChecker
 
 from ..errors import CapabilityError
+from ..schema_paths import SchemaResourceError, schema_path
 from ..util import read_json, sha256_json
 
 _AUTHORITATIVE = {"official", "verified"}
@@ -28,24 +28,16 @@ _SUPPORTED_SCHEMA_VERSION = "1.0.0"
 
 
 def _capability_schema_path() -> Path:
-    source_tree = Path(__file__).resolve().parents[3] / "schemas" / _CAPABILITY_SCHEMA_NAME
-    if source_tree.is_file():
-        return source_tree
-
     try:
-        installed_files = files("metax-model-preflight") or ()
-    except PackageNotFoundError:
-        installed_files = ()
-    for item in installed_files:
-        if item.name != _CAPABILITY_SCHEMA_NAME:
-            continue
-        candidate = Path(item.locate())
-        if candidate.is_file():
-            return candidate
-    raise CapabilityError(
-        "the installed package is missing capability.schema.json",
-        suggestion="Reinstall metax-model-preflight from a complete wheel or source tree.",
-    )
+        return schema_path(_CAPABILITY_SCHEMA_NAME)
+    except SchemaResourceError as exc:
+        raise CapabilityError(
+            "the installed package is missing capability.schema.json",
+            suggestion=(
+                "Reinstall metax-model-preflight from a complete wheel or "
+                "source tree."
+            ),
+        ) from exc
 
 
 @lru_cache(maxsize=1)

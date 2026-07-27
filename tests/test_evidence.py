@@ -6,12 +6,16 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from metax_model_preflight.checks.tp_contracts import load_static_ruleset
+from metax_model_preflight.metax.capabilities import load_capabilities
 from metax_model_preflight.metax.environment import collect_environment
 from metax_model_preflight.pipeline import DoctorOptions, run_doctor
 from metax_model_preflight.reporting.evidence import write_evidence_bundle
 from metax_model_preflight.reporting.validity import (
+    RULE_CATALOG_VERSION,
     check_report_validity,
     make_validity,
+    quick_model_state_fingerprint,
     validity_keys,
 )
 from metax_model_preflight.util import sha256_file, sha256_json
@@ -20,6 +24,12 @@ from .helpers import capability, make_quant_model, write_json
 
 
 class EvidenceTests(unittest.TestCase):
+    def test_rule_catalog_version_is_bound_to_route_b_contract_digest(self) -> None:
+        ruleset = load_static_ruleset()
+
+        self.assertIn(ruleset.version, RULE_CATALOG_VERSION)
+        self.assertIn(ruleset.sha256, RULE_CATALOG_VERSION)
+
     def test_bundle_and_staleness(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             base = Path(directory)
@@ -68,6 +78,142 @@ class EvidenceTests(unittest.TestCase):
                 "Verdict:       UNKNOWN",
                 (base / "evidence" / "report.txt").read_text(encoding="utf-8"),
             )
+
+    def test_evidence_artifacts_are_never_overwritten(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "evidence"
+            first = {
+                "schema_version": "1.0",
+                "report_id": "first",
+                "status": "UNKNOWN",
+                "summary": "first",
+            }
+            second = {**first, "report_id": "second"}
+            write_evidence_bundle(output, first)
+            original = (output / "report.json").read_bytes()
+
+            with self.assertRaises(FileExistsError):
+                write_evidence_bundle(output, second)
+
+            self.assertEqual((output / "report.json").read_bytes(), original)
+
+    def test_doctor_rejects_any_preexisting_output_content(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            model = base / "model"
+            model.mkdir()
+            make_quant_model(model)
+            output = base / "evidence"
+            output.mkdir()
+            sentinel = output / "partial-worker.log"
+            sentinel.write_text("keep", encoding="utf-8")
+
+            with self.assertRaisesRegex(ValueError, "new and empty"):
+                run_doctor(
+                    DoctorOptions(model=str(model), output_dir=output)
+                )
+
+            self.assertEqual(sentinel.read_text(encoding="utf-8"), "keep")
+
+    def test_quick_model_fingerprint_never_hashes_weight_payloads(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            model = Path(directory) / "model"
+            model.mkdir()
+            make_quant_model(model)
+
+            def reject_weight_hash(
+                path: Path,
+                *,
+                chunk_size: int = 1024 * 1024,
+            ) -> str:
+                if path.suffix in {".safetensors", ".bin", ".pt", ".pth"}:
+                    raise AssertionError(f"weight payload was hashed: {path}")
+                return sha256_file(path, chunk_size=chunk_size)
+
+            with patch(
+                "metax_model_preflight.util.sha256_file",
+                side_effect=reject_weight_hash,
+            ):
+                fingerprint = quick_model_state_fingerprint(model)
+
+            self.assertIsNotNone(fingerprint)
+
+    def test_untrusted_index_keeps_report_validity_unknown(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            model = base / "model"
+            model.mkdir()
+            write_json(
+                model / "config.json",
+                {
+                    "architectures": ["Qwen2ForCausalLM"],
+                    "model_type": "qwen2",
+                },
+            )
+            write_json(
+                model / "model.safetensors.index.json",
+                {"weight_map": {"x.qweight": "../outside.safetensors"}},
+            )
+            self.assertIsNone(quick_model_state_fingerprint(model))
+
+            environment = collect_environment(probe_hardware=False)
+            untrusted_keys = validity_keys(
+                model_root=model,
+                environment=environment,
+                capability_fingerprint=load_capabilities(None).fingerprint,
+            )
+            self.assertIsNone(untrusted_keys["model_state"])
+            self.assertEqual(make_validity(untrusted_keys)["status"], "UNKNOWN")
+            keys = validity_keys(
+                model_root=None,
+                environment=environment,
+                capability_fingerprint=load_capabilities(None).fingerprint,
+            )
+            keys["model_state"] = "0" * 64
+            report = {
+                "schema_version": "1.0",
+                "report_id": "unsafe-index",
+                "generated_at": "2026-07-26T00:00:00+00:00",
+                "status": "UNKNOWN",
+                "summary": "unsafe index fixture",
+                "execution_mode": "cpu-static",
+                "tool": {
+                    "name": "metax-model-preflight",
+                    "version": "test",
+                },
+                "model": {"source": {"root": str(model)}},
+                "environment": environment,
+                "capability": {"source_path": None},
+                "stages": [],
+                "findings": [],
+                "validity": make_validity(keys),
+            }
+            bundle = write_evidence_bundle(base / "evidence", report)
+
+            with patch(
+                "metax_model_preflight.reporting.validity.collect_environment",
+                return_value=environment,
+            ):
+                current = check_report_validity(
+                    Path(bundle["report"]),
+                    model_root=model,
+                )
+
+            self.assertEqual(current["status"], "UNKNOWN")
+            self.assertIn("model_state", current["unverifiable"])
+            self.assertFalse(current["changes"])
+
+    def test_malformed_index_does_not_crash_quick_fingerprint(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            model = Path(directory) / "model"
+            model.mkdir()
+            write_json(model / "config.json", {"model_type": "qwen2"})
+            (model / "model.safetensors.index.json").write_text(
+                '{"weight_map":',
+                encoding="utf-8",
+            )
+
+            self.assertIsNone(quick_model_state_fingerprint(model))
 
     def test_public_report_uses_model_and_capability_references(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

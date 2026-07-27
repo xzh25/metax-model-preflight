@@ -9,8 +9,11 @@ import argparse
 import gc
 import json
 import os
+import tempfile
 import time
 import traceback
+from contextlib import suppress
+from importlib import metadata
 from pathlib import Path
 from typing import Any
 
@@ -18,12 +21,71 @@ from .protocol import REQUIRED_RUNTIME_PHASES, runtime_evidence_passes
 
 
 def _write(path: Path, payload: dict[str, Any]) -> None:
-    temporary = path.with_suffix(path.suffix + ".tmp")
-    temporary.write_text(
-        json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
-        encoding="utf-8",
-    )
-    temporary.replace(path)
+    temporary_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            newline="",
+            dir=path.parent,
+            prefix=f".{path.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as stream:
+            temporary_path = Path(stream.name)
+            json.dump(
+                payload,
+                stream,
+                ensure_ascii=False,
+                indent=2,
+                sort_keys=True,
+                allow_nan=False,
+            )
+            stream.write("\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.link(temporary_path, path)
+        temporary_path.unlink()
+        temporary_path = None
+        with suppress(OSError):
+            directory_fd = os.open(path.parent, os.O_RDONLY)
+            try:
+                os.fsync(directory_fd)
+            finally:
+                os.close(directory_fd)
+    finally:
+        if temporary_path is not None:
+            with suppress(OSError):
+                temporary_path.unlink()
+
+
+def _distribution_versions() -> dict[str, Any]:
+    distributions: dict[str, Any] = {}
+    for distribution_name in ("vllm", "vllm-metax"):
+        try:
+            version = metadata.version(distribution_name)
+        except metadata.PackageNotFoundError:
+            distributions[distribution_name] = {
+                "version": None,
+                "available": False,
+                "error": "distribution metadata was not found",
+            }
+        except Exception as exc:
+            distributions[distribution_name] = {
+                "version": None,
+                "available": False,
+                "error": f"{type(exc).__name__}: {exc}",
+            }
+        else:
+            distributions[distribution_name] = {
+                "version": version,
+                "available": True,
+                "error": None,
+            }
+    return {
+        "source": "importlib.metadata",
+        "distributions": distributions,
+    }
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -41,6 +103,7 @@ def main() -> int:
         "status": "UNKNOWN",
         "last_completed_phase": "worker_started",
         "timings_ms": {},
+        "runtime_versions": _distribution_versions(),
         "phases": {
             name: {"status": "UNKNOWN", "duration_ms": None}
             for name in REQUIRED_RUNTIME_PHASES
