@@ -88,7 +88,10 @@ PR 应填写证据边界、验证命令和隐私检查。新的行为应有聚�
 - [GitHub Release `v0.1.0`](https://github.com/xzh25/metax-model-preflight/releases/tag/v0.1.0)
 - [tag 提交 CPU CI](https://github.com/xzh25/metax-model-preflight/actions/runs/30249580048)
 - [发布后制品 smoke](https://github.com/xzh25/metax-model-preflight/actions/runs/30249943561)
+- [`v0.1.0` 最终标签 C500 复验](<v0.1.0最终标签C500复验-20260727.md>)
 - wheel SHA-256：
   `d8bc6e77805c7673772a3b0cc1e88980a4a60d170257a061a8cada094705e6ce`
 - sdist SHA-256：
   `2750e5440fa783cf7d3ffb8d0f25eb133163de0232759a0ca8222bbc74924a91`
+- 最终标签脱敏 C500 汇总 SHA-256：
+  `7cd0b3e8a896231922fd9d16f3cb56368f9034656225473f5cb2b14f1df90f37`

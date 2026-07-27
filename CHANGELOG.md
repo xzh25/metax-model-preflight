@@ -4,8 +4,12 @@ Notable user-visible changes are recorded here.
 
 ## Unreleased
 
-No user-visible changes have been recorded after the `v0.1.0` release
-candidate.
+### Documentation
+
+- Recorded the post-release C500 validation of the exact `v0.1.0` tag: two TP1
+  `OBSERVED_RUNTIME_PASS` doctor reports, the six-run GPTQ/AWQ TP1/TP2 A/B
+  matrix, evidence digests, and explicit scope boundaries. No package behavior
+  changed.
 
 ## [0.1.0] - 2026-07-26
 
