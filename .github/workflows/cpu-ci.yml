@@ -61,3 +61,16 @@ jobs:
             "${RUNNER_TEMP}/clean-checkpoint" \
             --tensor-parallel-size 2 \
             --target-vllm-version 0.20.0
+      - name: Record distribution checksums
+        if: matrix.python-version == '3.10'
+        run: |
+          cd dist
+          sha256sum ./* > SHA256SUMS
+      - name: Upload distributions
+        if: matrix.python-version == '3.10'
+        uses: actions/upload-artifact@v7
+        with:
+          name: distributions-python-3.10-${{ github.sha }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
