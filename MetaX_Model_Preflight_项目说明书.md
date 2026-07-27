@@ -1,8 +1,9 @@
 # MetaX 模型部署预检工具项目说明书
 
-> 文档定位：Route B `v0.1.0` release candidate 的正式产品范围与验收基线；在最终
-> commit 创建 tag 和 GitHub Release 前不视为已经发布。本文不构成 MetaX、
-> vLLM-MetaX、mcoplib 或 kernel 团队的兼容性声明。历史实测事实见
+> 文档定位：Route B `v0.1.0` 的正式产品范围与验收基线。`v0.1.0` 已于
+> 2026-07-27 从提交 `52fd04c0cf2db4ff6dc7b28e99ca81217f27dff7` 创建 tag 和
+> GitHub Release。本文不构成 MetaX、vLLM-MetaX、mcoplib 或 kernel 团队的兼容性
+> 声明。历史实测事实见
 > [价值验证基线](docs/价值验证基线-20260726.md)，规则边界见
 > [Route B 规则目录](docs/rule-catalog.md)。
 
@@ -143,11 +144,13 @@ TP1 和 TP>1 都必须取得受覆盖的精确目标版本；目标版本缺失�
 `MXPF-WEIGHT-002` 阻断，直接 vLLM 均在量化权重 shape 与 TP 对齐处失败。两轮是同一个
 独立失败组合，不能据此估计总体识别率。
 
-`v0.1.0` release candidate 随后在当前待发布源码上完成远端复核。在记录的 C500、
-vLLM `0.17.0` 软件栈和精确 Qwen2.5 0.5B snapshot 下，GPTQ TP1 与 AWQ TP1 的静态
-lint 均为 `PASS`，相应 bounded direct runtime 均完成；同一 GPTQ/AWQ snapshot 的 TP2
-静态 lint 均为确定性 `FAIL`，相应 bounded direct runtime 也失败。模型 revision、
-环境、参数、命令和 digest 保存在远端新证据目录。
+`v0.1.0` 发布前的 C500 复核在源码 revision
+`c026bcb349fdeb23980fa319d301954a5b32f726` 上完成。在记录的 C500、vLLM `0.17.0`
+软件栈和精确 Qwen2.5 0.5B snapshot 下，GPTQ TP1 与 AWQ TP1 的静态 lint 均为
+`PASS`，相应 bounded direct runtime 均完成；同一 GPTQ/AWQ snapshot 的 TP2 静态
+lint 均为确定性 `FAIL`，相应 bounded direct runtime 也失败。模型 revision、环境、
+参数、命令和 digest 保存在远端新证据目录。该 revision 是最终 tag 的祖先；最终 tag
+没有再次执行 GPU runtime。
 
 这组结果提供两个 family、两个 TP 设置下的四个精确对应关系，只适用于记录的组合。
 它不能推导其他模型、revision、TP、量化布局、vLLM 版本或生产负载可用，也不能形成
@@ -182,11 +185,12 @@ GPTQ/AWQ 的通用支持矩阵。
 
 未完成的验收项必须作为未完成事实记录，不能用规划值代替实测值。
 
-截至 2026-07-26，release candidate 的远端 CPU 门禁结果为 `241 passed`；构建 wheel
-已在脱离源码树的干净虚拟环境完成安装、`pip check`、console/module CLI、包内规则集和
-四份 JSON Schema 的定位与校验。上述 GPTQ/AWQ TP1、TP2 精确 C500 对应实验也已完成。
-尚未完成的发布动作是最终 commit 一致性复核、`v0.1.0` tag、GitHub Release，以及发布后
-从最终制品重新执行最小安装 smoke。
+截至 2026-07-27，tag 提交的 GitHub Actions 门禁在 Python 3.10、3.11、3.12 上通过，
+每组 CPU 结果为 `241 passed`，并完成 wheel/sdist 构建和安装后 wheel smoke。最终
+wheel 与 sdist 已随 GitHub Release 发布并记录 SHA-256。发布后工作流又从公开 Release
+下载制品、核验摘要，并在干净远端 runner 完成安装、`pip check`、console/module CLI、
+包内规则集、四份 JSON Schema 和合成 checkpoint lint。上述 GPTQ/AWQ TP1、TP2 精确
+C500 对应实验也已完成，其源码 revision 与最终 tag 的关系按第 8 节限定。
 
 ## 10. 维护与扩展条件
 
