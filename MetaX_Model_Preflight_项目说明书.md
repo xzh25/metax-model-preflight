@@ -150,7 +150,13 @@ TP1 和 TP>1 都必须取得受覆盖的精确目标版本；目标版本缺失�
 `PASS`，相应 bounded direct runtime 均完成；同一 GPTQ/AWQ snapshot 的 TP2 静态
 lint 均为确定性 `FAIL`，相应 bounded direct runtime 也失败。模型 revision、环境、
 参数、命令和 digest 保存在远端新证据目录。该 revision 是最终 tag 的祖先；最终 tag
-没有再次执行 GPU runtime。
+发布后已在同一软件栈和 checkpoint 上再次执行完整六轮 A/B，并额外生成 GPTQ/AWQ
+两份 TP1 `doctor` 证据。两份报告的
+`tool.build_revision=52fd04c0cf2db4ff6dc7b28e99ca81217f27dff7`，
+final decision 均为 `OBSERVED_RUNTIME_PASS`，报告复核均为 `VALID`。TP2 四轮仍是
+静态 `MXPF-WEIGHT-002 / FAIL` 与 direct `CONFIGURATION / FAIL` 的对应关系。详细
+事实和 digest 见
+[`v0.1.0` 最终标签 C500 复验](<docs/v0.1.0最终标签C500复验-20260727.md>)。
 
 这组结果提供两个 family、两个 TP 设置下的四个精确对应关系，只适用于记录的组合。
 它不能推导其他模型、revision、TP、量化布局、vLLM 版本或生产负载可用，也不能形成
@@ -190,7 +196,7 @@ GPTQ/AWQ 的通用支持矩阵。
 wheel 与 sdist 已随 GitHub Release 发布并记录 SHA-256。发布后工作流又从公开 Release
 下载制品、核验摘要，并在干净远端 runner 完成安装、`pip check`、console/module CLI、
 包内规则集、四份 JSON Schema 和合成 checkpoint lint。上述 GPTQ/AWQ TP1、TP2 精确
-C500 对应实验也已完成，其源码 revision 与最终 tag 的关系按第 8 节限定。
+C500 对应实验及最终 tag 发布后复验也已完成，适用关系按第 8 节限定。
 
 ## 10. 维护与扩展条件
 

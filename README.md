@@ -225,6 +225,7 @@ stdout/stderr/traceback，不复制原始日志。它不是通用数据防泄漏
 - [CPU 工作流](docs/cpu-workflow.md)
 - [C500 GPU 验证](docs/gpu-validation.md)
 - [Route B 发布验证（2026-07-26）](<docs/Route B发布验证-20260726.md>)
+- [`v0.1.0` 最终标签 C500 复验（2026-07-27）](<docs/v0.1.0最终标签C500复验-20260727.md>)
 - [开发与测试](docs/development.md)
 - [项目事实与技术说明](docs/项目亮点与技术说明.md)
 
