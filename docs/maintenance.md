@@ -61,8 +61,9 @@ PR 应填写证据边界、验证命令和隐私检查。新的行为应有聚�
 
 ## `v0.1.0` 发布检查
 
-`v0.1.0` release candidate 已完成下列源码、wheel 与限定 C500 门禁；在最终 commit
-创建 tag 和 GitHub Release 前仍不视为已经发布。
+`v0.1.0` 已于 2026-07-27 发布。tag 和 GitHub Release 指向提交
+`52fd04c0cf2db4ff6dc7b28e99ca81217f27dff7`；下列源码、wheel、限定 C500 与发布后
+门禁均已记录。
 
 - [x] Route B 范围与非目标保持明确：GPTQ/AWQ checkpoint lint、环境快照、受限 runtime
       验证和脱敏支持证据；
@@ -75,8 +76,19 @@ PR 应填写证据边界、验证命令和隐私检查。新的行为应有聚�
 - [x] 已知范围外事项和 `UNKNOWN` 边界已在 release notes 中说明；
 - [x] 依赖、第三方来源、许可证、隐私和 Git 跟踪文件大小已检查；
 - [x] `CHANGELOG.md` 已形成带日期的 `v0.1.0` 条目；
-- [ ] 最终 release commit 的版本、示例报告和 wheel SHA-256 已完成一致性复核；
-- [ ] 包版本、Git tag 和 GitHub Release 指向同一已验证 commit；
-- [ ] 发布后重新执行最小安装与 CLI smoke，并记录结果。
+- [x] 最终 release commit 的版本、示例报告和 wheel SHA-256 已完成一致性复核；
+- [x] 包版本、Git tag 和 GitHub Release 指向同一已验证 commit；
+- [x] 发布后从公开 Release 重新下载并核验制品，在干净远端 runner 完成安装与 CLI
+      smoke。
 
 若任何必需证据缺失，发布检查结果保持 `UNKNOWN`，不得用“未发现问题”替代。
+
+发布记录：
+
+- [GitHub Release `v0.1.0`](https://github.com/xzh25/metax-model-preflight/releases/tag/v0.1.0)
+- [tag 提交 CPU CI](https://github.com/xzh25/metax-model-preflight/actions/runs/30249580048)
+- [发布后制品 smoke](https://github.com/xzh25/metax-model-preflight/actions/runs/30249943561)
+- wheel SHA-256：
+  `d8bc6e77805c7673772a3b0cc1e88980a4a60d170257a061a8cada094705e6ce`
+- sdist SHA-256：
+  `2750e5440fa783cf7d3ffb8d0f25eb133163de0232759a0ca8222bbc74924a91`
